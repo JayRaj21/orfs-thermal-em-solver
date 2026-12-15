@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      # The CPU build of torch is much smaller than the default wheel; the
+      # tests need no GPU. The pinned version in requirements-host.txt is then
+      # already satisfied.
+      - name: Install CPU torch
+        run: pip install torch==2.12.0 --index-url https://download.pytorch.org/whl/cpu
+      - name: Install the host packages
+        run: pip install -r requirements-host.txt
+      # No ORFS checkout and no stored workspace here, so the tests that need
+      # them skip. No Docker either.
+      - name: Run the tests
+        run: python -m unittest discover -s tests

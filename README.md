@@ -1,22 +1,46 @@
-> Extracted from branch thermal-solver of an OpenROAD-flow-scripts fork at
-> commit 197727eb0.
-
 # Thermal, IR-drop and electromigration research on ORFS designs
 
-This repository is both a research result and a demo. The full dated record is
-[docs/DESIGN_RUNS.md](docs/DESIGN_RUNS.md), newest first. Later entries correct earlier
-ones. Start with "2026-11-30 — Current state" (it has a "Do not quote" list),
-then the newer entries above it. The top of that file is out of date, and older
-entries use the old paths (`util/ml/congestion/...`) of the fork it came from.
+This repository holds a research result and a demo built on designs routed with
+[OpenROAD-flow-scripts](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts) (ORFS):
 
-## Setup
+- thermal and IR-drop prediction with small neural networks, compared with plain baselines;
+- electromigration (EM) screening of power-grid wires and vias, with what-if studies of
+  where power enters and of input activity;
+- comparison of EM current density with the technology file's current limits (sky130hd);
+- advice on power-grid fixes, and a judge that decides whether a tried fix is better;
+- a one-command demo page per design, and a standalone PDF summary.
 
-- `ORFS_FLOW_DIR`: the `flow/` folder of an OpenROAD-flow-scripts checkout
-  (platforms, designs, `results/`). Needed by every tool that reads a routed design.
-- `ORFS_ML_WORKSPACE`: where `data/`, `checkpoints/` and `experiments/` live.
-  Default: `workspace/` in this repository (ignored by git).
-- All commands below run from the repository root. `src/paths.py` is the one place
-  that resolves both folders.
+Extracted from a fork of OpenROAD-flow-scripts at commit 197727eb0 (archive kept by the author).
+
+The full dated record is [docs/DESIGN_RUNS.md](docs/DESIGN_RUNS.md), newest first. Later
+entries correct earlier ones. Start with "2026-11-30 — Current state" (it has a
+"Do not quote" list), then the newer entries above it. The top of that file is out of
+date, and older entries use the paths from before the extraction (`util/ml/congestion/...`).
+Third-party licences are in [NOTICE](NOTICE).
+
+## Quick start
+
+You need:
+
+1. An ORFS checkout with routed designs, for example
+   `flow/results/nangate45/gcd/base/`. Set `ORFS_FLOW_DIR` to its `flow/` folder.
+2. A workspace folder that holds `data/`, `checkpoints/` and `experiments/`. Set
+   `ORFS_ML_WORKSPACE` to it, or leave it unset to use `workspace/` in this repository
+   (ignored by git). It starts empty; see "Reproducibility" for what fills it.
+3. The Docker image `openroad/orfs-ml:latest` (OpenROAD, HotSpot, ML packages) for the
+   extraction steps: `docker build -t openroad/orfs-ml:latest docker/`.
+4. Host Python packages: `pip install -r requirements-host.txt` (versions as installed
+   where the results were made; `requirements-image.txt` is a placeholder for the image).
+
+```bash
+export ORFS_FLOW_DIR=/path/to/OpenROAD-flow-scripts/flow
+export ORFS_ML_WORKSPACE=/path/to/workspace      # optional
+python3 -m unittest discover -s tests            # the tests that need no checkout or workspace
+python3 src/research.py list                     # what exists for which design
+```
+
+All commands run from the repository root. `src/paths.py` is the one place that
+resolves both folders; most tools also take `--flow-dir` or `--workspace`-style options.
 
 ## What this is
 
@@ -31,7 +55,8 @@ Three research tracks on designs routed with OpenROAD-flow-scripts (ORFS):
   wires and vias are the most stressed?
 
 There is also earlier congestion (routing crowding) work, and a placement
-feedback loop that failed its test and was never built.
+feedback loop that failed its test and was never built. On top of the EM track sit
+a fix-advice report and a fix-trial judge (below).
 
 **What this is not.** It is not signoff. It gives no lifetimes. Nothing was
 compared with a measured chip. Thermal and IR-drop labels come from simulators
@@ -39,8 +64,8 @@ compared with a measured chip. Thermal and IR-drop labels come from simulators
 not temperatures in degrees.
 
 **You cannot run the demo from git alone.** The data, results and trained models
-are not published. Rebuilding them needs Docker and many hours, and the saved
-raw-input model has no training record to rebuild it from.
+are not published. Rebuilding them needs an ORFS checkout, Docker and many hours,
+and the saved raw-input model has no training record to rebuild it from.
 
 ## Words used here
 
@@ -65,6 +90,9 @@ raw-input model has no training record to rebuild it from.
 | Thermal power-estimate input (`--inputs power`) | Experimental. Failed the test for becoming the default. | same, plus `src/data_collection/extract_power_estimate.py` |
 | FNO (`--arch fno`) | Experimental. The decision was to stay on U-Net. | `src/models/fno.py` |
 | IR-drop train, predict, report | Experimental. Not shown to beat simple baselines. | `src/training/train_irdrop.py`, `src/inference/*irdrop*.py` |
+| EM fix advice (`em_advise.py`) | Working on sky130hd. Advice only; no recommendation has been tried except the one trial below. | `src/reliability/em_advise.py` |
+| EM fix-trial judge (`em_fix_judge.py`) | Working. One trial judged (aes, wider top straps): rejected. | `src/reliability/em_fix_judge.py` |
+| Demo page and PDF | Working from stored results. | `src/research.py`, `src/report_pdf.py` |
 | Placement feedback loop | Failed its test (the gate). The loop was not built. Kept as a record. | `archive/loop/` |
 | Congestion models | Not examined in recent work. Only the model and dataset classes that the tests cover are kept. | `src/models/gnn.py`, `src/training/dataset.py` |
 | Experiment scripts | Research harnesses for the findings below. | `src/training/*_eval.py`, `arch_sweep.py`, `diagnose_thermal.py` |
@@ -118,7 +146,23 @@ python3 src/reliability/em_advise.py --dir workspace/experiments/em/sky130hd_aes
 
 Writes `advice.html` beside the run: the most stressed wires and vias grouped by
 cause, fixes and fallbacks, what must not get worse, and what cannot be judged.
-It changes no design and **no recommendation has been tried**.
+It changes no design. The files it writes name the flow folder only by its last
+path component.
+
+## Fix-trial judge (sky130hd aes)
+
+```bash
+python3 src/reliability/em_fix_judge.py check-grid --tag em_ref        # needs Docker
+python3 src/reliability/em_fix_judge.py judge --ref em_ref --cand em_wide302 \
+    --base-flow-dir <flow folder of the checkout that built the existing design>
+```
+
+Judges one power-grid change against an unchanged reference run by rules written before
+either was run: nothing may be worse at the stored precision, and a check without a value
+is unverified, never passed. Its verdict is `candidate`, `rejected: ...` or
+`unverified: ...`, never "safe". The one trial so far (widening both top straps to
+3.02 um) was rejected: setup timing and slew got worse (DESIGN_RUNS.md, entry
+"2026-12-14 (result) — EM fix trial on sky130hd aes").
 
 ## One standalone PDF
 
@@ -209,13 +253,14 @@ Do not run `run_thermal_demo.sh` during a demo. It trains a model and
 | help | Only `--help` (or `bash -n`) was run. |
 | not run | Not run for this README. |
 
-With `ORFS_FLOW_DIR` set and the workspace in place, `python3 -m pytest tests`
-runs 599 tests: 597 pass and 2 skip (they need `xgboost`). Without `ORFS_FLOW_DIR`
-the tests that need an ORFS checkout skip. The shell scripts (`src/*.sh`,
+There are 17 test files. With `ORFS_FLOW_DIR` set and the workspace in place,
+`python3 -m unittest discover -s tests` runs 599 tests: 597 pass and 2 skip (they need
+`xgboost`). Without `ORFS_FLOW_DIR` and the workspace the tests that need them skip.
+GitHub Actions runs the second form (`.github/workflows/tests.yml`). The shell scripts (`src/*.sh`,
 `src/data_collection/`, `archive/loop/`) pass `bash -n`.
 
 ```bash
-python3 -m pytest tests                              # ran
+python3 -m unittest discover -s tests               # ran
 python3 archive/loop/test_gate.py                    # not run (written for the old layout)
 ```
 
@@ -225,7 +270,7 @@ python3 archive/loop/test_gate.py                    # not run (written for the 
 - Docker image `openroad/orfs-ml:latest` (OpenROAD, HotSpot, ML packages), for
   extraction. HotSpot's version is not pinned in the Dockerfile. Build (not run), from the repository root:
   `docker build -t openroad/orfs-ml:latest docker/`
-- Host Python with `numpy`, `scipy`, `matplotlib`; `torch` for the models.
+- Host Python packages from `requirements-host.txt`.
 - Trained models under `checkpoints/`. They are not in git.
 
 ### Electromigration
@@ -491,7 +536,7 @@ and "three bumps" wording.
 
 Planned, **not done**:
 
-1. A review of the whole branch.
+1. A review of the whole repository.
 
 Other ideas from the log, none started:
 

@@ -1,0 +1,6 @@
+# PLACEHOLDER. Not a pin list.
+# docker/Dockerfile installs numpy, scipy, scikit-learn, xgboost, torch and
+# torch-geometric without versions on top of openroad/orfs:latest, so the
+# versions in a built image depend on when it was built. They have not been
+# recorded yet; the next step records them from a built image and replaces this
+# file. Nothing in the repository reads this file.

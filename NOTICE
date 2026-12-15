@@ -1,9 +1,76 @@
-Third-party material (to be completed)
+Third-party material
 
-- HotSpot: fetched at build time by docker/Dockerfile, not vendored here.
-  Licence and version pin: to be filled in.
-- Technology and PDK files (liberty, LEF, tech files): read from an
-  OpenROAD-flow-scripts checkout at run time, not copied into this repository.
-  Licences: to be filled in.
-- Derived data (labels, features, checkpoints) built from those inputs:
-  redistribution terms to be filled in.
+This repository is released under the licence in LICENSE (BSD 3-Clause).
+The notes below cover what it uses from other projects.
+
+OpenROAD-flow-scripts (ORFS)
+  Licence: BSD 3-Clause, the file LICENSE_BUILD_RUN_SCRIPTS at the root of an
+  ORFS checkout ("Copyright (c) 2018-2023, The Regents of the University of
+  California"). The tools here read an ORFS checkout at run time (platforms,
+  designs, results); none of it is copied into this repository, with one
+  exception:
+
+  src/reliability/pdn_em_wide302.tcl is a copy of the sky130hd platform's
+  pdn.tcl from ORFS with two stripe widths changed (met4 and met5, 1.6 to
+  3.02). It is kept under the ORFS licence, whose notice follows.
+
+    BSD 3-Clause License
+
+    Copyright (c) 2018-2023, The Regents of the University of California
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice, this
+      list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  The ORFS licence file says it covers the build and run scripts only; the
+  tools, platforms and designs an ORFS checkout holds each have their own
+  licences, described in the README of that checkout.
+
+  The tools also read ORFS files (config.mk, pdn.tcl) to quote their settings
+  and run OpenROAD commands inside the ORFS Docker image. These are parsing and
+  command calls written for this repository; no other ORFS text is copied.
+
+HotSpot
+  Fetched and built from https://github.com/uvahotspot/HotSpot by
+  docker/Dockerfile when the image is built. It is not vendored here. The
+  Dockerfile does not pin a version or commit, so the build gets whatever the
+  upstream default branch holds. See the licence in the upstream repository.
+
+Technology and PDK files
+  The nangate45, sky130hd, gf180, ihp-sg13g2 and asap7 platform files (liberty,
+  LEF, technology and layer data) are read from the user's ORFS checkout at run
+  time. They are not copied into this repository; each keeps the licence it
+  has in that checkout.
+
+Derived data
+  The labels, features, power estimates and trained checkpoints built from those
+  inputs are not in this repository. They are derived from the platform files
+  and the designs of the ORFS checkout, so whoever publishes them should check
+  the licences of those inputs first. The numbers quoted in the README and
+  docs/DESIGN_RUNS.md are results computed from that data, not the data.
+
+Python packages
+  numpy, scipy, matplotlib, pillow, torch and torch-geometric are installed by
+  the user (requirements-host.txt) and are not redistributed here.
