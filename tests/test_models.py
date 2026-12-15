@@ -17,6 +17,7 @@ Or run a specific test:
 """
 
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -179,6 +180,7 @@ class TestDataset(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
         generate(self.tmp, n_designs=6, grid=GRID, seed=0)
 
     def test_dataset_loads(self):
@@ -218,6 +220,7 @@ class TestIRDropDataset(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
         generate(self.tmp, n_designs=6, grid=GRID, seed=0)
 
     def test_dataset_loads(self):
@@ -285,6 +288,7 @@ class TestMiniTraining(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
         generate(self.tmp, n_designs=4, grid=GRID, seed=1)
 
     def _train_steps(self, model, n_steps=2):

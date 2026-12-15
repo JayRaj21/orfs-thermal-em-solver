@@ -1416,8 +1416,9 @@ class TestGeometryPins(unittest.TestCase):
         chip = mock.Mock(getBlock=mock.Mock(return_value=block))
         db = mock.Mock(getChip=mock.Mock(return_value=chip))
         fake_odb = mock.Mock(dbDatabase=mock.Mock(create=mock.Mock(return_value=db)))
-        out = os.path.join(tempfile.mkdtemp(), "geometry.json")
-        self.addCleanup(lambda: os.path.exists(out) and os.remove(out))
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        out = os.path.join(folder.name, "geometry.json")
         with mock.patch.dict(sys.modules, {"odb": fake_odb}):
             extract_em_segments.extract_geometry("x.odb", net_name, out)
         with open(out) as f:
