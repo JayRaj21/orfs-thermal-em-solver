@@ -26,7 +26,7 @@ Two usage modes:
 Output (.npz):
   irdrop_pred_norm  (64, 64) float32  relative worst-drop map [0, 1]
 
-Run from flow/ directory.
+Run from the repository root.
 """
 
 import argparse

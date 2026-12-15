@@ -38,7 +38,7 @@ across all arms — only within the torch arms, and within blur/xgb.
 via the numpy/float64/CPU path, for every arch, since none of those are
 parity-gated against `laplacian_sweep.py`.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/training/arch_sweep.py \\
       --archs unet32,unet16,unet8,fno \\
       --seeds 0,1,2,3,4 --epochs 120 \\

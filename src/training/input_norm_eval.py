@@ -24,7 +24,7 @@ Stages (see DESIGN_RUNS.md "Input-normalisation experiment, pre-registration"):
   gate     G-V0: V0 through this wrapper must reproduce the stored P0 MSE.
   analyze  N1-N4, summary.md and an HTML report.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/training/input_norm_eval.py --stage train \\
       --variants V1,V2 --tracks thermal,irdrop --seeds 0-4 --budget-min 25
 """

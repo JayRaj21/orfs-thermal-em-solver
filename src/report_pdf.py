@@ -1,5 +1,5 @@
 """
-Build one standalone PDF summarising what the tools on this branch can do and what they found.
+Build one standalone PDF summarising what the tools in this repository can do and what they found.
 
 From the repository root:
   python3 src/report_pdf.py [--out FILE] [--author NAME]
@@ -271,7 +271,7 @@ def summary(doc, thermal, ir, author):
     doc.new_page()
     doc.title("Heat, voltage drop and wiring wear on OpenROAD chip designs")
     byline = f"Research summary, {datetime.date.today():%d %B %Y}" + (f" · {author}" if author else "")
-    doc.text(byline + ". Branch thermal-solver of OpenROAD-flow-scripts.", size=9, color=MUTED)
+    doc.text(byline + ". Extracted from a fork of OpenROAD-flow-scripts.", size=9, color=MUTED)
     doc.heading("Summary")
     doc.text("Three questions, studied on routed designs from the open-source OpenROAD flow:")
     doc.bullets(["Heat: can a small neural network predict a chip's heat map quickly, in place of a thermal simulator?",
@@ -318,7 +318,7 @@ def capabilities(doc):
          "Works; the answer depends on stated conditions."],
         ["research.py", "One command that builds a demo page across the three tracks, and serves it locally.", "Works."],
         ["Placement loop", "Would have used the heat model to steer placement.", "Failed its test; not built."],
-        ["Congestion models", "The branch's starting point: predicts routing congestion.",
+        ["Congestion models", "The starting point of the earlier work: predicts routing congestion.",
          "Not examined in this work; some entry scripts are broken."],
     ], [20, 52, 28])
     doc.table(["Term", "Meaning"], [

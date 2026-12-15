@@ -9,7 +9,7 @@ inference; stage `repro` proves that from the placed databases. See the
 Variants: V1P = V1 + min-max power map; V2P = V2 + min-max power map and its
 min-max blurs. V1/V2 are the stored runs of input_norm_eval.py.
 
-Usage (from flow/), in order:
+Usage (from the repository root), in order:
   python3 src/training/power_input_eval.py --stage repro
   python3 src/training/power_input_eval.py --stage gate
   python3 src/training/power_input_eval.py --stage train

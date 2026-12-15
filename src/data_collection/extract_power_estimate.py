@@ -9,7 +9,7 @@ One design (inside Docker, under `openroad -python`):
   openroad -python extract_power_estimate.py \\
       --odb <3_place.odb> --out <name>_power_estimate.npz
 
-Every design that already has features (run on the host, from flow/):
+Every design that already has features (run on the host, from the repository root):
   python3 src/data_collection/extract_power_estimate.py --backfill
 """
 

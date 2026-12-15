@@ -10,7 +10,7 @@
 # PDNSim (analyze_power_grid), so the *stock* openroad/orfs:latest image is
 # enough — no HotSpot / -ml suffix image is needed.
 #
-# Usage (from flow/):
+# Usage (from the repository root):
 #   export OR_IMAGE=openroad/orfs:latest
 #   bash src/data_collection/extract_irdrop_batch.sh [--timeout 600] [--force] \
 #       [--net VDD]

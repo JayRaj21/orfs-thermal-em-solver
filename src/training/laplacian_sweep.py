@@ -12,7 +12,7 @@ unable to produce a fair, reproducible comparison across
 settings, with explicit seeding and an `augment=False` held-out evaluation
 set, so results can be paired per design and averaged over seeds.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/training/laplacian_sweep.py \\
       --data-dir workspace/data \\
       --out workspace/experiments/laplacian_sweep.json \\

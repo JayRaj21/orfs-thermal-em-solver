@@ -2,7 +2,7 @@
 Generate a self-contained HTML report comparing predicted vs ground-truth
 IR-drop maps for every design in the data directory.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/inference/visualize_irdrop.py \\
       --data-dir   workspace/data \\
       --checkpoint workspace/checkpoints/irdrop_best.pt \\

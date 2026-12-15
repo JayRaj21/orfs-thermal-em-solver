@@ -23,7 +23,7 @@ Two usage modes:
 Output (.npz):
   thermal_pred_norm  (64, 64) float32  relative hotspot map [0, 1]
 
-Run from flow/ directory.
+Run from the repository root.
 """
 
 import argparse

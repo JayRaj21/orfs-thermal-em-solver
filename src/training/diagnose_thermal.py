@@ -31,7 +31,7 @@ ceiling. (An earlier version said power_grid is not available at inference; that
 was wrong: it can be computed from the placement. See DESIGN_RUNS 2026-11-30.) power_grid is divided by its own max per
 design before use (scale differs by orders of magnitude across PDKs).
 
-Run from flow/:
+Run from the repository root:
   python3 src/training/diagnose_thermal.py --stage p1
 """
 

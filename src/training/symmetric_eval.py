@@ -19,7 +19,7 @@ Stages (see DESIGN_RUNS.md "Symmetric re-evaluation, pre-registration"):
   baselines  non-neural predictors (no training loop, seconds).
   analyze    parity gates, S1-S4 (+ Stage B), summary.md and an HTML report.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/training/symmetric_eval.py --stage train \\
       --track thermal --archs unet32,fno --seeds 0-9 --budget-min 30
   python3 src/training/symmetric_eval.py --stage baselines

@@ -9,7 +9,7 @@
 # (has HotSpot). Features work with the base image but we use the same image
 # for consistency.
 #
-# Usage (from flow/):
+# Usage (from the repository root):
 #   export OR_IMAGE=openroad/orfs-ml:latest
 #   bash src/data_collection/extract_thermal_batch.sh [--timeout 600] [--force]
 #

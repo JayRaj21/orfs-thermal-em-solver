@@ -6,7 +6,7 @@ Both maps are relative: each is stretched to run from its own lowest to its own
 highest value. The model does not predict degrees. Scores include any designs
 the model was trained on.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/inference/visualize_thermal.py \\
       --data-dir   workspace/data \\
       --checkpoint workspace/checkpoints/thermal_best.pt \\

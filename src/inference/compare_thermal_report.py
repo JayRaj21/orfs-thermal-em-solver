@@ -6,7 +6,7 @@ Every prediction is rescaled to 0..1 per design before scoring, so no method
 gets that step while another does. Designs are grouped by how the new model
 used them, read from its sidecar; only the "never used" group is a test.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/inference/compare_thermal_report.py \\
       --out workspace/experiments/thermal_compare_report.html
 """

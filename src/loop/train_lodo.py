@@ -30,7 +30,7 @@ written by this script and is not proof against a deliberate forger.
 --verify-only trains nothing: it exits 0 if --out holds the checkpoint these
 arguments would train (the reuse rule) and 3 otherwise.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/loop/train_lodo.py --data-dir workspace/data \\
       --holdout-design riscv32i --out workspace/checkpoints/thermal_lodo_riscv32i.pt \\
       --epochs 200 --seed 0 [--batch-size 4] [--laplacian-weight 0]

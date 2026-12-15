@@ -1,5 +1,5 @@
 """
-Smoke tests for the congestion/thermal ML models.
+Smoke tests for the U-Net and GNN models, the metrics and the thermal and IR-drop datasets, on synthetic data.
 
 Tests:
   1. Forward pass shape correctness — U-Net and GNN
@@ -9,7 +9,7 @@ Tests:
   5. Mini training loop (2 steps) for U-Net and GNN
   6. Checkpoint save/load round-trip
 
-Run from the flow/ directory:
+Run from the repository root:
   python3 tests/test_models.py
 
 Or run a specific test:

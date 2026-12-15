@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Collect congestion training data for a set of designs.
+# Collect congestion training data for a set of designs. Not examined in recent work and not run since the extraction.
 # Runs each design through placement + GRT, then extracts features and labels.
 #
 # Usage: bash batch_run.sh [--grid N] [--out-dir DIR]
 #
-# Must be run from the flow/ directory.
+# Run from the repository root, with ORFS_FLOW_DIR set to the ORFS flow/ folder.
 set -euo pipefail
 
 GRID=64

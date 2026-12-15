@@ -9,7 +9,7 @@ from the `_verdict()` stats already computed and printed by `--analyze`.
 It does not recompute any statistic, so the page can never say something
 that disagrees with the text summary.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/training/arch_sweep.py --track thermal \\
       --out workspace/experiments/arch_sweep.json --analyze
   python3 src/training/arch_sweep.py --track irdrop \\

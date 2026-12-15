@@ -3,7 +3,7 @@ Leave-one-circuit-family-out test of the power-input U-Net, trained the way
 train_thermal.py trains it. Design and decision rule: DESIGN_RUNS.md,
 "Leave-one-circuit-family-out test ... pre-registration".
 
-Usage (from flow/), in order:
+Usage (from the repository root), in order:
   python3 src/training/family_holdout_eval.py --stage gate
   python3 src/training/family_holdout_eval.py --stage train
   python3 src/training/family_holdout_eval.py --stage analyze

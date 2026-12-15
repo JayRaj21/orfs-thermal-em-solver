@@ -12,7 +12,7 @@ the small (48-sample) dataset. The model outputs only the heatmap head;
 hotspot and score heads are ignored for this task. At inference time,
 denormalize with dataset.denormalize() to recover °C values.
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/training/train_thermal.py \\
       --data-dir workspace/data \\
       --checkpoint-dir workspace/checkpoints \\

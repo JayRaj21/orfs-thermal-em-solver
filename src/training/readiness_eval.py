@@ -14,7 +14,7 @@ learned arches it knows how to train are `unet32` (-> `thermal_arch`'s "unet"
 at the default base_features=32) and `fno`. `blur` is also accepted and reuses
 `arch_sweep._run_fixed` unchanged (no training).
 
-Usage (from flow/):
+Usage (from the repository root):
   python3 src/training/readiness_eval.py \\
       --archs unet32,fno,blur --seeds 0,1,2,3,4 \\
       --out workspace/experiments/readiness_sweep.json

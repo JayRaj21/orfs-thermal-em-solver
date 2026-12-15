@@ -5,7 +5,7 @@
 # Runs each design through the ORFS flow up to the `place` target only — the
 # minimum needed for thermal label extraction.  Full routing is not needed.
 #
-# Usage (from flow/):
+# Usage (from the repository root):
 #   bash src/data_collection/generate_variants.sh [--dry-run]
 #
 # --dry-run  Print the make commands without executing them.
