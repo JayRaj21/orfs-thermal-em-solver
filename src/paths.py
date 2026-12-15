@@ -37,9 +37,12 @@ def experiments_dir(cli_value=None):
     return os.path.join(workspace(cli_value), "experiments")
 
 
+FLOW_PROTECTED = ("results", "platforms", "designs")
+
+
 def protected_dirs(flow=None, workspace_dir=None):
     flow = flow if flow is not None else flow_dir(required=False)
     workspace_dir = workspace_dir or workspace()
-    roots = [(flow, ("results", "platforms"))] if flow else []
+    roots = [(flow, FLOW_PROTECTED)] if flow else []
     roots.append((workspace_dir, ("data", "checkpoints")))
     return tuple(os.path.join(root, name) for root, names in roots for name in names)

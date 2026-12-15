@@ -708,6 +708,18 @@ class ServeTests(Case):
         self.assertIn("http://127.0.0.1:", text)
 
 
+class TestHideRoots(unittest.TestCase):
+    def test_only_whole_path_components_are_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws, flow = os.path.join(tmp, "ws"), os.path.join(tmp, "flow")
+            os.makedirs(ws)
+            os.makedirs(flow)
+            with mock.patch.object(research.workspace_paths, "workspace", return_value=ws), \
+                    mock.patch.object(research.workspace_paths, "flow_dir", return_value=flow):
+                page = f"a {ws}/data, {flow}/results; {ws}2/x {flow}-old/y {tmp}/a{ws} {ws}"
+                self.assertEqual(research.hide_roots(page), f"a workspace/data, flow/results; {ws}2/x {flow}-old/y {tmp}/a{ws} workspace")
+
+
 class TestReviewFixes(unittest.TestCase):
     def test_the_pin_link_check_does_not_claim_the_grid_to_cell_links(self):
         self.assertIn("does not cover the links from the grid down to the cells", research.CHECK_NAMES["A1b"])

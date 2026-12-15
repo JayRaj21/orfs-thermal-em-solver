@@ -208,6 +208,33 @@ class TestFiles(unittest.TestCase):
         self.assertEqual((run["supply"], run["ir_summary"], run["sources"]), ("design", None, None))
         self.assertEqual(run["checks"], {"A1a": "pass", "A5": "info"})
 
+    def _workspace_run(self, name):
+        workspace = os.path.join(self.tmp.name, "ws")
+        patch = mock.patch.object(em_core, "CONGESTION_DIR", workspace)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return self._dir(os.path.join("ws", "experiments", "em", name))
+
+    def test_a_run_inside_the_experiments_folder_is_stored_relative_to_it(self):
+        absolute = self._workspace_run("a")
+        self.assertEqual(em_compare.load_run(absolute)["dir"], os.path.join("em", "a"))
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(self.tmp.name)
+        self.assertEqual(em_compare.load_run(os.path.join("ws", "experiments", "em", "a"))["dir"], os.path.join("em", "a"))
+        self.assertEqual(em_compare.load_run(os.path.join("ws", "experiments", "em", "..", "em", "a"))["dir"], os.path.join("em", "a"))
+
+    def test_a_stored_comparison_holds_no_absolute_path_for_runs_in_the_workspace(self):
+        a, b = self._workspace_run("a"), self._dir(os.path.join("ws", "experiments", "em", "b"), total=3.0)
+        text = json.dumps(em_compare.build_compare([a, b]))
+        self.assertNotIn(self.tmp.name, text)
+        self.assertIn('"reference": "em/a"', text)
+
+    def test_a_run_outside_the_experiments_folder_keeps_its_name_as_given(self):
+        self._workspace_run("a")
+        outside = self._dir("elsewhere")
+        self.assertEqual(em_compare.load_run(outside)["dir"], outside)
+
     def test_an_a2_verdict_without_signed_data_is_read_as_not_computed(self):
         d = self._dir("a")
         path = os.path.join(d, "ranking.json")

@@ -6,7 +6,7 @@ via instance. Ranking is by Black's equation, relative to the first unit to fail
 temperature / constant sensitivity table. No lifetimes in years. The ranking uses no allowed-current limits; when the
 technology file gives DC average limits (sky130hd), a separate section compares each wire and via with them.
 
-From flow/, after extract_em_segments.py has filled the directory:
+From the repository root, after extract_em_segments.py has filled the directory:
   python3 src/reliability/em_ranking.py --dir workspace/experiments/em/nangate45_gcd_base
 
 Writes report.html and ranking.json into --dir.

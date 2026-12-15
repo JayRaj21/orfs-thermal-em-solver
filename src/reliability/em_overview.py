@@ -7,7 +7,7 @@ of its supply comparison (plus, for the bump pattern only, the ranking.json of a
 counts, compares and formats listed values. A missing file or field shows "not available". The --base runs must be
 as-designed VDD runs, and each comparison must have its --base folder as the reference.
 
-From flow/:
+From the repository root:
   python3 src/reliability/em_overview.py --out workspace/experiments/em/overview.html
 """
 
@@ -28,7 +28,7 @@ DESIGNS = ("gcd", "ibex", "swerv")
 BASE_DIRS = [os.path.join(EM_DIR, f"nangate45_{d}_base") for d in DESIGNS]
 SUPPLY_DIRS = [os.path.join(EM_DIR, f"compare_{d}_supply") for d in DESIGNS]
 NA = "not available"
-LEGACY_PREFIX = "util/ml/congestion/"
+LEGACY_PREFIX = em_core.LEGACY_PREFIX
 NOT_MATCHING = "not a matching supply comparison"
 KINDS = em_compare.KINDS
 PLURAL = em_ranking.KIND_PLURAL
@@ -97,10 +97,8 @@ def _load(directory: str, name: str):
 
 
 def _stored_path(path: str) -> str:
-    """A folder named inside a compare.json: relative to the repository root, or in files from the old layout under util/ml/congestion/."""
-    if path.startswith(LEGACY_PREFIX):
-        return os.path.realpath(os.path.join(em_core.CONGESTION_DIR, path[len(LEGACY_PREFIX):]))
-    return os.path.realpath(os.path.join(paths.REPO_DIR, path))
+    """A folder named inside a compare.json (see em_core.resolve_stored_dir for the accepted forms)."""
+    return em_core.resolve_stored_dir(path)
 
 
 def _require_as_designed(ranking, directory: str) -> None:

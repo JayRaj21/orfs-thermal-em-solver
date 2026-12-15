@@ -7,7 +7,7 @@ with a what-if supply layout (extract_em_segments.py --supply). A run with anoth
 the list of worst wires and vias survives the change. Two or more comparable --supply bumps runs also get a bump-pitch
 scan table; when their --bump-interval values differ (or only some have one) the table is left out with a note. Runs that are not comparable are listed with the reason. The summary table covers every run.
 
-From flow/, after em_ranking.py has been run on every directory:
+From the repository root, after em_ranking.py has been run on every directory:
   python3 src/reliability/em_compare.py --dirs workspace/experiments/em/nangate45_gcd_base \\
       workspace/experiments/em/nangate45_gcd_base_act0.5 --out workspace/experiments/em/compare_gcd
 
@@ -94,7 +94,7 @@ def load_run(directory: str) -> dict:
     canonical = json.dumps({"wires": geometry["wires"], "vias": geometry["vias"]}, sort_keys=True, separators=(",", ":"))
     sources_path = os.path.join(directory, em_core.SOURCES)
     run = {
-        "dir": directory, "design": meta["design"], "tag": meta["tag"], "net": meta["net"], "supply": meta.get("supply", "design"),
+        "dir": em_core.stored_dir(directory), "design": meta["design"], "tag": meta["tag"], "net": meta["net"], "supply": meta.get("supply", "design"),
         "ir_summary": em_core.parse_ir_summary(os.path.join(directory, em_core.IR_REPORT)),
         "sources": em_core.parse_sources(sources_path, meta["dbu"]) if os.path.exists(sources_path) else None,
         "net_type": meta.get("net_type", "power"), "activity_scale": meta.get("activity_scale", 1.0),

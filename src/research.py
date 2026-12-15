@@ -979,10 +979,11 @@ def build_page(platform: str, design: str, sections: list) -> str:
 
 
 def hide_roots(page: str) -> str:
-    """The page names the workspace and flow folders by role, so it does not carry where they are on this machine."""
+    """The page names the workspace and flow folders by role, so it does not carry where they are on this machine.
+    Only whole path components are replaced: /x/ws2 is not a place inside /x/ws."""
     for root, name in ((workspace_paths.workspace(), "workspace"), (workspace_paths.flow_dir(required=False), "flow")):
         if root:
-            page = page.replace(root, name)
+            page = re.sub(r"(?<![\w.-])" + re.escape(root) + r"(?![\w.-])", name, page)
     return page
 
 

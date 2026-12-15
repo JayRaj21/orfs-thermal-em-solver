@@ -306,6 +306,15 @@ class TestBaselineSource(Case):
                           html.unescape(self.run_main()[0]))
 
 
+class TestFlowDirAlone(Case):
+    def test_flow_dir_argument_is_enough_when_the_variable_is_unset(self):
+        write(self.flow, DEF_PATH, "DESIGN toy ;\n")
+        with mock.patch.object(em_core, "FLOW_DIR", None):
+            _, data = self.run_main()
+        self.assertEqual(data["baseline_design_match"]["state"], "matches")
+        self.assertTrue(data["baseline_design_match"]["same_file"])
+
+
 class TestRefusals(Case):
     def test_run_without_limits(self):
         ranking = make_ranking()
@@ -326,6 +335,13 @@ class TestRefusals(Case):
         with self.assertRaisesRegex(SystemExit, "never writes"):
             self.run_main(out=out)
         self.assertFalse(os.path.exists(out))
+
+    def test_output_under_the_given_flow_dir_is_refused(self):
+        for folder in ("results", "platforms", "designs"):
+            out = os.path.join(self.flow, folder, "sky130hd", "advise_guard_test.html")
+            with self.assertRaisesRegex(SystemExit, "never writes"):
+                self.run_main(out=out)
+            self.assertFalse(os.path.exists(out))
 
     def test_output_that_is_not_html_is_refused(self):
         with self.assertRaisesRegex(SystemExit, "html"):

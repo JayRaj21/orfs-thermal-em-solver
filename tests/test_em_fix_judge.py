@@ -275,7 +275,10 @@ class JudgeTest(unittest.TestCase):
         with open(out) as f:
             self.assertNotIn("safe", f.read().lower())
         with open(out[:-5] + ".json") as f:
-            self.assertEqual(json.load(f)["verdict"], "candidate")
+            text = f.read()
+        self.assertEqual(json.loads(text)["verdict"], "candidate")
+        self.assertEqual(json.loads(text)["variants"]["base_flow_dir"], os.path.basename(self.fx.base_flow))
+        self.assertNotIn(self.fx.base_flow, text)
 
 
 if __name__ == "__main__":

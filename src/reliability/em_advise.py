@@ -2,7 +2,7 @@
 One local HTML page (and advice.json) that groups the most stressed power-grid wires and vias of an existing EM run
 by cause and lists fixes that could be tried. It changes no design and checks no fix: every recommendation is untested.
 
-From flow/, after extract_em_segments.py and em_ranking.py have filled the run folder (sky130hd only: the technology
+From the repository root, after extract_em_segments.py and em_ranking.py have filled the run folder (sky130hd only: the technology
 file must give current limits):
   python3 src/reliability/em_advise.py --dir workspace/experiments/em/sky130hd_aes_base
 
@@ -327,7 +327,7 @@ def _md5(path: str):
 
 def design_match(flow_dir: str, platform: str, design: str, variant: str, tag: str) -> dict:
     """Whether the baseline's 6_final.def is byte-identical to the analysed run's: "matches", "differs" or "unverified"."""
-    analysed = os.path.join(em_core.require_flow_dir(), "results", platform, design, tag, "6_final.def")
+    analysed = os.path.join(em_core.FLOW_DIR or flow_dir, "results", platform, design, tag, "6_final.def")
     baseline = os.path.join(flow_dir, "results", platform, design, variant, "6_final.def")
     found = _md5(analysed), _md5(baseline)
     state = UNVERIFIED if None in found else "matches" if found[0] == found[1] else "differs"
@@ -790,7 +790,7 @@ def _unit_table(report: dict) -> str:
 
 
 def change_commands(platform: str, design: str, tag: str) -> list:
-    """The commands, run from flow/, for the changed variant and the unchanged reference."""
+    """The commands, run from the repository root, for the changed variant and the unchanged reference."""
     config = f"DESIGN_CONFIG=./designs/{platform}/{design}/config.mk"
     out = [f"make {config} FLOW_VARIANT=em_<name> PDN_TCL=./designs/{platform}/{design}/pdn_em_<name>.tcl",
            f"make {config} FLOW_VARIANT=em_ref"]
@@ -809,7 +809,7 @@ def _change_section(report: dict) -> str:
                     f"First copy platforms/{platform}/pdn.tcl to designs/{platform}/{design}/pdn_em_<name>.tcl and edit the copy; "
                     "never edit files under platforms/. Only the changed run is given PDN_TCL. A changed grid means rerunning the "
                     "flow from the floorplan and power-grid steps onward.",
-                    "Then, from flow/ (none of these was run). --tag picks the results/ folder of a variant. A new variant has no "
+                    "Then, from the repository root (none of these was run). --tag picks the results/ folder of a variant. A new variant has no "
                     "temperature pattern of its own, so --labels reuses this run's; the comparison with the current limits does not "
                     "use it.")
             + f"<ol>{commands}</ol>")
@@ -909,7 +909,7 @@ def main(argv=None):
         raise SystemExit(f"--out must be an .html file (got {out})")
     json_out = os.path.join(os.path.dirname(os.path.abspath(out)), JSON_NAME)
     for path in (out, json_out):
-        em_core.refuse_protected(path, "--out")
+        em_core.refuse_protected(path, "--out", args.flow_dir)
     report = advise(args.dir, args.flow_dir or em_core.require_flow_dir(), args.near, args.variant)
     page = build_html(report)
     data = json.dumps(build_json(report), indent=1, allow_nan=False)

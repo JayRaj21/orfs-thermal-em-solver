@@ -30,6 +30,7 @@ VIA_TOLERANCE_UM = 0.3
 SIG_TYPE = {"power": "POWER", "ground": "GROUND"}
 FLOW_DIR = paths.flow_dir(required=False)
 CONGESTION_DIR = paths.workspace()
+LEGACY_PREFIX = "util/ml/congestion/"
 PROTECTED_DIRS = paths.protected_dirs(FLOW_DIR, CONGESTION_DIR)
 POWER_REPORT = "power_report.txt"
 IR_REPORT = "ir_report.txt"
@@ -56,10 +57,35 @@ def require_flow_dir() -> str:
     return FLOW_DIR
 
 
-def refuse_protected(out_dir: str, option: str) -> None:
-    """Stop before writing into results/, platforms/, data/ or checkpoints/, wherever the tool is started from."""
+def experiments_dir() -> str:
+    return os.path.join(CONGESTION_DIR, "experiments")
+
+
+def stored_dir(directory: str) -> str:
+    """The name a result file keeps for a run folder: relative to the workspace experiments folder when inside it, else as given."""
+    real, root = os.path.realpath(directory), os.path.realpath(experiments_dir())
+    if real.startswith(root + os.sep):
+        return os.path.relpath(real, root)
+    return directory
+
+
+def resolve_stored_dir(path: str) -> str:
+    """The folder a stored name points to: an absolute path, a name relative to the experiments folder, an older name
+    relative to the repository root, or a name from the old layout under util/ml/congestion/."""
+    if path.startswith(LEGACY_PREFIX):
+        return os.path.realpath(os.path.join(CONGESTION_DIR, path[len(LEGACY_PREFIX):]))
+    inside, from_root = os.path.join(experiments_dir(), path), os.path.join(paths.REPO_DIR, path)
+    if not os.path.isabs(path) and not os.path.exists(inside) and os.path.exists(from_root):
+        return os.path.realpath(from_root)
+    return os.path.realpath(inside)
+
+
+def refuse_protected(out_dir: str, option: str, flow_dir: str = None) -> None:
+    """Stop before writing into results/, platforms/, designs/, data/ or checkpoints/, wherever the tool is started from.
+    flow_dir is a flow folder given on the command line, guarded like ORFS_FLOW_DIR."""
     target = os.path.realpath(out_dir)
-    for guarded in PROTECTED_DIRS:
+    extra = [os.path.join(flow_dir, name) for name in paths.FLOW_PROTECTED] if flow_dir else []
+    for guarded in (*PROTECTED_DIRS, *extra):
         guarded = os.path.realpath(guarded)
         if os.path.commonpath([target, guarded]) == guarded:
             raise SystemExit(f"{option} {out_dir} is inside {guarded}, which this tool never writes to")

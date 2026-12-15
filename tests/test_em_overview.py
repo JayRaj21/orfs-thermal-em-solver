@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from html.parser import HTMLParser
+from unittest import mock
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -275,6 +276,45 @@ class TestWrongFolders(unittest.TestCase):
                 write_folder(tmp, "ranking.json", data)
                 with self.assertRaisesRegex(SystemExit, "not an as-designed VDD run"):
                     em_overview.load_designs([tmp], [tmp])
+
+    def matching_with_stored_name(self, stored):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = os.path.join(tmp, "ws")
+            with mock.patch.object(em_core, "CONGESTION_DIR", workspace), mock.patch.object(em_core.paths, "REPO_DIR", tmp):
+                base = os.path.join(workspace, "experiments", "em", "base")
+                os.makedirs(base)
+                designs = fixtures()
+                designs[0]["base_dir"] = base
+                designs[0]["compare"] = compare("p/d1", 1, stored)
+                return em_overview.comparison_matches(designs[0])
+
+    def test_stored_names_in_every_form_find_the_base_folder(self):
+        self.assertTrue(self.matching_with_stored_name("em/base"))
+        self.assertTrue(self.matching_with_stored_name("util/ml/congestion/experiments/em/base"))
+
+    def test_absolute_stored_name_finds_the_base_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = os.path.join(tmp, "ws", "experiments", "em", "base")
+            os.makedirs(base)
+            with mock.patch.object(em_core, "CONGESTION_DIR", os.path.join(tmp, "elsewhere")):
+                designs = fixtures()
+                designs[0]["base_dir"] = base
+                designs[0]["compare"] = compare("p/d1", 1, base)
+                self.assertTrue(em_overview.comparison_matches(designs[0]))
+
+    def test_older_name_relative_to_the_repository_root_still_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = os.path.join(tmp, "workspace")
+            base = os.path.join(workspace, "experiments", "em", "base")
+            os.makedirs(base)
+            with mock.patch.object(em_core, "CONGESTION_DIR", workspace), mock.patch.object(em_core.paths, "REPO_DIR", tmp):
+                designs = fixtures()
+                designs[0]["base_dir"] = base
+                designs[0]["compare"] = compare("p/d1", 1, "workspace/experiments/em/base")
+                self.assertTrue(em_overview.comparison_matches(designs[0]))
+
+    def test_a_stored_name_of_another_folder_does_not_match(self):
+        self.assertFalse(self.matching_with_stored_name("em/other"))
 
     def test_bumps_layout_has_a_name(self):
         designs = fixtures()

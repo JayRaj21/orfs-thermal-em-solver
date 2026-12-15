@@ -3,7 +3,7 @@ Judge one power-grid change on sky130hd aes against an unchanged reference run, 
 before either was run: nothing may be worse than the reference, at the stored precision, with no tolerance. A check
 without a value is unverified, never passed.
 
-From flow/:
+From the repository root:
   python3 src/reliability/em_fix_judge.py check-grid --tag em_ref      (needs Docker; results/ read-only)
   python3 src/reliability/em_fix_judge.py judge --ref em_ref --cand em_wide302 \
       --base-flow-dir <checkout that built the existing design>/flow
@@ -413,7 +413,7 @@ def judge(ref: str, cand: str, flow_dir: str, congestion_dir: str, base_flow_dir
         "readouts": [{"name": name, **{side: values[name] for side, values in sides.items()}} for name in sides["ref"]],
         "drift": drift(found["ref"], found["base"], os.path.join(ref_paths["results"], "6_final.def"),
                        os.path.join(base_paths["results"], "6_final.def")),
-        "variants": {"ref": ref, "cand": cand, "base_flow_dir": base_flow_dir},
+        "variants": {"ref": ref, "cand": cand, "base_flow_dir": os.path.basename(os.path.realpath(base_flow_dir))},
     }
 
 
@@ -484,7 +484,7 @@ def main(argv=None):
         raise SystemExit(f"--out must be an .html file (got {out})")
     json_out = out[:-len(".html")] + ".json"
     for path in (out, json_out):
-        em_core.refuse_protected(path, "--out")
+        em_core.refuse_protected(path, "--out", args.base_flow_dir)
     result = judge(args.ref, args.cand, em_core.require_flow_dir(), em_core.CONGESTION_DIR, args.base_flow_dir or em_core.FLOW_DIR)
     page = build_html(result)
     data = json.dumps(result, indent=1, allow_nan=False)
