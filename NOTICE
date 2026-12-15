@@ -1,0 +1,9 @@
+Third-party material (to be completed)
+
+- HotSpot: fetched at build time by docker/Dockerfile, not vendored here.
+  Licence and version pin: to be filled in.
+- Technology and PDK files (liberty, LEF, tech files): read from an
+  OpenROAD-flow-scripts checkout at run time, not copied into this repository.
+  Licences: to be filled in.
+- Derived data (labels, features, checkpoints) built from those inputs:
+  redistribution terms to be filled in.
