@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "reliability"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "reliability"))
 
 import em_core  # noqa: E402
 import em_overview  # noqa: E402
@@ -448,6 +448,7 @@ class TestPage(unittest.TestCase):
         self.assertNotIn("<script", page)
         self.assertIn("&lt;script&gt;", page)
 
+    @unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
     def test_output_into_a_protected_folder_is_refused(self):
         out = os.path.join(em_core.FLOW_DIR, "results", "overview_guard_test.html")
         with self.assertRaises(SystemExit):

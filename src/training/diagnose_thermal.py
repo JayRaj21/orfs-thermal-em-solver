@@ -32,7 +32,7 @@ was wrong: it can be computed from the placement. See DESIGN_RUNS 2026-11-30.) p
 design before use (scale differs by orders of magnitude across PDKs).
 
 Run from flow/:
-  python3 util/ml/congestion/training/diagnose_thermal.py --stage p1
+  python3 src/training/diagnose_thermal.py --stage p1
 """
 
 import argparse
@@ -46,6 +46,10 @@ from scipy import stats
 from scipy.ndimage import gaussian_filter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.join(_HERE, "..", "models"))
 sys.path.insert(0, os.path.join(_HERE, "..", "loop"))
@@ -59,12 +63,12 @@ from arch_sweep import (  # noqa: E402
 )
 from thermal_dataset import BLUR_SIGMA, ThermalDataset  # noqa: E402
 
-_CONGESTION = os.path.abspath(os.path.join(_HERE, ".."))
-DEFAULT_DATA = "util/ml/congestion/data"
-DEFAULT_OUT = os.path.join(_CONGESTION, "experiments", "thermal_diagnostics.json")
-DEFAULT_SUMMARY = os.path.join(_CONGESTION, "experiments", "thermal_diagnostics_summary.md")
-DEFAULT_ARCH = os.path.join(_CONGESTION, "experiments", "arch_sweep.json")
-DEFAULT_READY = os.path.join(_CONGESTION, "experiments", "readiness_sweep.json")
+_WORKSPACE = paths.workspace()
+DEFAULT_DATA = paths.data_dir()
+DEFAULT_OUT = os.path.join(_WORKSPACE, "experiments", "thermal_diagnostics.json")
+DEFAULT_SUMMARY = os.path.join(_WORKSPACE, "experiments", "thermal_diagnostics_summary.md")
+DEFAULT_ARCH = os.path.join(_WORKSPACE, "experiments", "arch_sweep.json")
+DEFAULT_READY = os.path.join(_WORKSPACE, "experiments", "readiness_sweep.json")
 
 SIGMAS = (1.0, 2.0, 3.0, 4.0, 6.0, 8.0)
 VARIANTS = ("raw_max", "minmax", "calibrated")

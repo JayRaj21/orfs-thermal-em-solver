@@ -20,10 +20,10 @@ Stages (see DESIGN_RUNS.md "Symmetric re-evaluation, pre-registration"):
   analyze    parity gates, S1-S4 (+ Stage B), summary.md and an HTML report.
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/symmetric_eval.py --stage train \\
+  python3 src/training/symmetric_eval.py --stage train \\
       --track thermal --archs unet32,fno --seeds 0-9 --budget-min 30
-  python3 util/ml/congestion/training/symmetric_eval.py --stage baselines
-  python3 util/ml/congestion/training/symmetric_eval.py --stage analyze
+  python3 src/training/symmetric_eval.py --stage baselines
+  python3 src/training/symmetric_eval.py --stage analyze
 """
 
 import argparse
@@ -41,6 +41,8 @@ from scipy.ndimage import gaussian_filter
 from torch.utils.data import DataLoader, Subset
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.join(_HERE, "..", "models"))
 sys.path.insert(0, os.path.join(_HERE, "..", "loop"))
@@ -57,16 +59,16 @@ from arch_sweep import (  # noqa: E402
 from laplacian_sweep import TRACKS, _parse_key  # noqa: E402
 from train_lodo import family_of  # noqa: E402
 
-_CONGESTION = os.path.abspath(os.path.join(_HERE, ".."))
-DEFAULT_DATA = os.path.join(_CONGESTION, "data")
-DEFAULT_OUT = os.path.join(_CONGESTION, "experiments", "symmetric_eval.json")
-DEFAULT_SUMMARY = os.path.join(_CONGESTION, "experiments", "symmetric_eval_summary.md")
-DEFAULT_HTML = os.path.join(_CONGESTION, "experiments", "symmetric_eval_report.html")
+_WORKSPACE = paths.workspace()
+DEFAULT_DATA = os.path.join(_WORKSPACE, "data")
+DEFAULT_OUT = os.path.join(_WORKSPACE, "experiments", "symmetric_eval.json")
+DEFAULT_SUMMARY = os.path.join(_WORKSPACE, "experiments", "symmetric_eval_summary.md")
+DEFAULT_HTML = os.path.join(_WORKSPACE, "experiments", "symmetric_eval_report.html")
 STORED = {
-    "thermal": os.path.join(_CONGESTION, "experiments", "arch_sweep.json"),
-    "irdrop": os.path.join(_CONGESTION, "experiments", "irdrop_arch_sweep.json"),
+    "thermal": os.path.join(_WORKSPACE, "experiments", "arch_sweep.json"),
+    "irdrop": os.path.join(_WORKSPACE, "experiments", "irdrop_arch_sweep.json"),
 }
-DIAG = os.path.join(_CONGESTION, "experiments", "thermal_diagnostics.json")
+DIAG = os.path.join(_WORKSPACE, "experiments", "thermal_diagnostics.json")
 
 EPOCHS = {"thermal": 200, "irdrop": 120}
 BATCH_SIZE, LR = 4, 1e-3

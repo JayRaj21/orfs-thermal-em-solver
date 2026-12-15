@@ -4,7 +4,7 @@ by cause and lists fixes that could be tried. It changes no design and checks no
 
 From flow/, after extract_em_segments.py and em_ranking.py have filled the run folder (sky130hd only: the technology
 file must give current limits):
-  python3 util/ml/congestion/reliability/em_advise.py --dir util/ml/congestion/experiments/em/sky130hd_aes_base
+  python3 src/reliability/em_advise.py --dir workspace/experiments/em/sky130hd_aes_base
 
 Writes advice.html (or --out) and advice.json beside it. Today's logs and reports are read from --flow-dir: give the
 checkout that built the design when this one does not hold them.
@@ -327,11 +327,13 @@ def _md5(path: str):
 
 def design_match(flow_dir: str, platform: str, design: str, variant: str, tag: str) -> dict:
     """Whether the baseline's 6_final.def is byte-identical to the analysed run's: "matches", "differs" or "unverified"."""
-    analysed = os.path.join(em_core.FLOW_DIR, "results", platform, design, tag, "6_final.def")
+    analysed = os.path.join(em_core.require_flow_dir(), "results", platform, design, tag, "6_final.def")
     baseline = os.path.join(flow_dir, "results", platform, design, variant, "6_final.def")
     found = _md5(analysed), _md5(baseline)
     state = UNVERIFIED if None in found else "matches" if found[0] == found[1] else "differs"
-    return {"state": state, "analysed_def": analysed, "baseline_def": baseline}
+    relative = lambda name: os.path.join("results", platform, design, name, "6_final.def")
+    return {"state": state, "analysed_def": relative(tag), "baseline_def": relative(variant),
+            "same_file": os.path.realpath(analysed) == os.path.realpath(baseline)}
 
 
 def already_failing(items: list) -> list:
@@ -465,7 +467,8 @@ def advise(run_dir: str, flow_dir: str, near: float, variant: str) -> dict:
         "chance_columns": _clustering(groups["E1"], top_vias, STRAP_LAYER, 0),
         "chance_rows": _clustering(groups["E1"], top_vias, TOP_LAYER, 1),
         "baseline": from_flow + from_run, "match": match, "missing": missing,
-        "flow_dir": os.path.realpath(flow_dir), "platform_design": (platform, design),
+        "flow_dir": os.path.basename(os.path.realpath(flow_dir)),
+        "own_flow_dir": os.path.realpath(flow_dir) == os.path.realpath(em_core.FLOW_DIR or ""), "platform_design": (platform, design),
         "failing": already_failing(from_run + ([] if match["state"] == "differs" else from_flow)),
     }
 
@@ -792,9 +795,9 @@ def change_commands(platform: str, design: str, tag: str) -> list:
     out = [f"make {config} FLOW_VARIANT=em_<name> PDN_TCL=./designs/{platform}/{design}/pdn_em_<name>.tcl",
            f"make {config} FLOW_VARIANT=em_ref"]
     variants = ("em_<name>", "em_ref")
-    out += [f"python3 util/ml/congestion/reliability/extract_em_segments.py --design {platform}/{design} --tag {v}" for v in variants]
-    out += [f"python3 util/ml/congestion/reliability/em_ranking.py --dir util/ml/congestion/experiments/em/{platform}_{design}_{v} "
-            f"--labels util/ml/congestion/data/{platform}_{design}_{tag}_thermal_labels.npz" for v in variants]
+    out += [f"python3 src/reliability/extract_em_segments.py --design {platform}/{design} --tag {v}" for v in variants]
+    out += [f"python3 src/reliability/em_ranking.py --dir workspace/experiments/em/{platform}_{design}_{v} "
+            f"--labels workspace/data/{platform}_{design}_{tag}_thermal_labels.npz" for v in variants]
     return out
 
 
@@ -815,9 +818,9 @@ def _change_section(report: dict) -> str:
 def _baseline_source(report: dict) -> list:
     platform, design = report["platform_design"]
     match = report["match"]
-    sentences = [f"Logs and reports were read from {report['flow_dir']}, in logs/ and reports/ under {platform}/{design}/"
+    sentences = [f"Logs and reports were read from the flow folder {report['flow_dir']}, in logs/ and reports/ under {platform}/{design}/"
                  f"{report['variant']}."]
-    if match["state"] == "matches" and os.path.realpath(match["analysed_def"]) == os.path.realpath(match["baseline_def"]):
+    if match["state"] == "matches" and match["same_file"]:
         sentences.append("That is the analysed run's own folder, so 6_final.def (the finished layout) is the same file.")
     elif match["state"] == "matches":
         sentences.append(f"Its 6_final.def (the finished layout) is byte-identical (MD5) to the analysed one, {match['analysed_def']}.")
@@ -828,7 +831,7 @@ def _baseline_source(report: dict) -> list:
         sentences.append("6_final.def (the finished layout) is missing on one side, so whether these values belong to the analysed "
                          "design is unverified.")
     sentences.append("Only the layout file was compared, not that each log was written by the run that made it.")
-    if report["missing"] and report["flow_dir"] == os.path.realpath(em_core.FLOW_DIR):
+    if report["missing"] and report["own_flow_dir"]:
         sentences.append(f"Files not found here; pass --flow-dir of the checkout that built the design (missing: "
                          f"{len(report['missing'])}).")
     elif report["missing"]:
@@ -896,7 +899,7 @@ def main(argv=None):
     ap.add_argument("--dir", required=True, help="run folder holding ranking.json, geometry.json, meta.json and ir_report.txt")
     ap.add_argument("--out", default=None, help="output HTML file (default <dir>/advice.html)")
     ap.add_argument("--near", type=float, default=0.5, help="usage, as a fraction of the limit, from which a unit is grouped")
-    ap.add_argument("--flow-dir", default=em_core.FLOW_DIR, help="the flow/ folder to read platforms, designs, logs and reports from")
+    ap.add_argument("--flow-dir", default=None, help="the flow/ folder to read platforms, designs, logs and reports from (default ORFS_FLOW_DIR)")
     ap.add_argument("--variant", default="base", help="flow variant whose logs and reports give today's values")
     args = ap.parse_args(argv)
     if not args.near > 0:
@@ -907,7 +910,7 @@ def main(argv=None):
     json_out = os.path.join(os.path.dirname(os.path.abspath(out)), JSON_NAME)
     for path in (out, json_out):
         em_core.refuse_protected(path, "--out")
-    report = advise(args.dir, args.flow_dir, args.near, args.variant)
+    report = advise(args.dir, args.flow_dir or em_core.require_flow_dir(), args.near, args.variant)
     page = build_html(report)
     data = json.dumps(build_json(report), indent=1, allow_nan=False)
     os.makedirs(os.path.dirname(json_out), exist_ok=True)

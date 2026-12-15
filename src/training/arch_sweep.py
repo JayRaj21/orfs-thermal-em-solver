@@ -39,28 +39,28 @@ via the numpy/float64/CPU path, for every arch, since none of those are
 parity-gated against `laplacian_sweep.py`.
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/arch_sweep.py \\
+  python3 src/training/arch_sweep.py \\
       --archs unet32,unet16,unet8,fno \\
       --seeds 0,1,2,3,4 --epochs 120 \\
-      --out util/ml/congestion/experiments/arch_sweep.json
+      --out workspace/experiments/arch_sweep.json
 
-  python3 util/ml/congestion/training/arch_sweep.py \\
-      --out util/ml/congestion/experiments/arch_sweep.json --analyze
+  python3 src/training/arch_sweep.py \\
+      --out workspace/experiments/arch_sweep.json --analyze
 
-  python3 util/ml/congestion/training/arch_sweep.py --track irdrop \\
+  python3 src/training/arch_sweep.py --track irdrop \\
       --archs unet32,unet16,unet8,fno,blur \\
       --seeds 0,1,2,3,4 --epochs 120 \\
-      --out util/ml/congestion/experiments/irdrop_arch_sweep.json
+      --out workspace/experiments/irdrop_arch_sweep.json
 
-  python3 util/ml/congestion/training/arch_sweep.py --track irdrop \\
-      --out util/ml/congestion/experiments/irdrop_arch_sweep.json --analyze
+  python3 src/training/arch_sweep.py --track irdrop \\
+      --out workspace/experiments/irdrop_arch_sweep.json --analyze
 
 Parity gate (must match laplacian_sweep.py's unet32/lodo numbers exactly):
-  python3 util/ml/congestion/training/arch_sweep.py --protocol lodo \\
+  python3 src/training/arch_sweep.py --protocol lodo \\
       --folds nangate45_gcd_base --archs unet32 --seeds 0 --epochs 3 \\
       --out /tmp/arch_parity.json
 
-  python3 util/ml/congestion/training/arch_sweep.py --track irdrop \\
+  python3 src/training/arch_sweep.py --track irdrop \\
       --protocol lodo --folds nangate45_gcd_base --archs unet32 \\
       --seeds 0 --epochs 3 --out /tmp/ir_arch_parity.json
 """
@@ -78,6 +78,8 @@ from scipy import stats
 from torch.utils.data import DataLoader, Subset
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(_HERE, "..", "models"))
 sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.join(_HERE, "..", "loop"))
@@ -981,7 +983,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--data-dir", default="util/ml/congestion/data")
+    ap.add_argument("--data-dir", default=paths.data_dir())
     ap.add_argument("--track", choices=["thermal", "irdrop"], default="thermal")
     ap.add_argument("--archs", default="unet32,unet16,unet8,fno,blur")
     ap.add_argument("--seeds", default="0,1,2,3,4")
@@ -991,7 +993,7 @@ def main():
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument(
-        "--out", default="util/ml/congestion/experiments/arch_sweep.json"
+        "--out", default=os.path.join(paths.experiments_dir(), "arch_sweep.json")
     )
     ap.add_argument("--analyze", action="store_true")
     ap.add_argument("--sensitivity-exclude", default=None)

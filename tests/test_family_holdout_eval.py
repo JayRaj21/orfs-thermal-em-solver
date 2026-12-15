@@ -3,7 +3,7 @@ import sys
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "training"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "training"))
 
 import family_holdout_eval as fh  # noqa: E402
 

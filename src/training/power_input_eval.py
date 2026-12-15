@@ -10,10 +10,10 @@ Variants: V1P = V1 + min-max power map; V2P = V2 + min-max power map and its
 min-max blurs. V1/V2 are the stored runs of input_norm_eval.py.
 
 Usage (from flow/), in order:
-  python3 util/ml/congestion/training/power_input_eval.py --stage repro
-  python3 util/ml/congestion/training/power_input_eval.py --stage gate
-  python3 util/ml/congestion/training/power_input_eval.py --stage train
-  python3 util/ml/congestion/training/power_input_eval.py --stage analyze
+  python3 src/training/power_input_eval.py --stage repro
+  python3 src/training/power_input_eval.py --stage gate
+  python3 src/training/power_input_eval.py --stage train
+  python3 src/training/power_input_eval.py --stage analyze
 """
 
 import argparse
@@ -29,16 +29,17 @@ import torch
 from scipy.ndimage import gaussian_filter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, _HERE)
 
 import input_norm_eval as ine  # noqa: E402
 import symmetric_eval as se  # noqa: E402
 from arch_sweep import UPSAMPLED_KEYS_CORRECTED, _make_family_folds, _score  # noqa: E402
 
-_CONGESTION = os.path.abspath(os.path.join(_HERE, ".."))
-_FLOW = os.path.abspath(os.path.join(_CONGESTION, "..", "..", ".."))
-_EXP = os.path.join(_CONGESTION, "experiments")
-DATA_DIR = os.path.join(_CONGESTION, "data")
+_WORKSPACE = paths.workspace()
+_EXP = os.path.join(_WORKSPACE, "experiments")
+DATA_DIR = os.path.join(_WORKSPACE, "data")
 DEFAULT_OUT = os.path.join(_EXP, "power_input_eval.json")
 SUMMARY = os.path.join(_EXP, "power_input_eval_summary.md")
 REPORT = os.path.join(_EXP, "power_input_eval_report.html")
@@ -145,8 +146,8 @@ def stage_repro(args, payload):
             f.write(_REPRO_DRIVER)
         cmd = [
             "docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
-            "-v", f"{os.path.join(_FLOW, 'results')}:/results:ro",
-            "-v", f"{os.path.join(_CONGESTION, 'data_collection')}:/code:ro",
+            "-v", f"{os.path.join(paths.flow_dir(), 'results')}:/results:ro",
+            "-v", f"{os.path.join(paths.REPO_DIR, 'src', 'data_collection')}:/code:ro",
             "-v", f"{work}:/work", "-e", "PYTHONDONTWRITEBYTECODE=1", IMAGE, "bash", "-c",
             "B=$(command -v openroad || echo /OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad); "
             "$B -no_init -python -exit /work/driver.py",

@@ -12,10 +12,11 @@ import numpy as np
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "reliability"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "reliability"))
 
 import em_compare  # noqa: E402
 import em_core  # noqa: E402
+import paths  # noqa: E402
 import em_overview  # noqa: E402
 import em_ranking  # noqa: E402
 import em_solve  # noqa: E402
@@ -26,8 +27,8 @@ try:
 except ImportError:
     scipy = None
 
-GCD_DIR = os.path.join(_HERE, "..", "experiments", "em", "nangate45_gcd_base")
-FLOW_DIR = os.path.abspath(os.path.join(_HERE, "..", "..", "..", ".."))
+GCD_DIR = os.path.join(paths.experiments_dir(), "em", "nangate45_gcd_base")
+FLOW_DIR = em_core.FLOW_DIR or ""
 THICKNESS = {"metal1": 0.13, "metal2": 0.14}
 
 
@@ -1436,9 +1437,11 @@ class TestExtractErrors(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        cwd = os.getcwd()
-        os.chdir(self.tmp.name)
-        self.addCleanup(os.chdir, cwd)
+        self.real_flow = em_core.FLOW_DIR
+        self.addCleanup(os.chdir, os.getcwd())
+        patch = mock.patch.object(em_core, "FLOW_DIR", self.tmp.name)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.out = os.path.join(self.tmp.name, "out")
 
     def _results(self, sdc):
@@ -1580,7 +1583,7 @@ class TestExtractErrors(unittest.TestCase):
             self._failing_run("VDD", 1.0, supply)
             script = self.last_cmd[-1]
             self.assertLess(script.index("--geometry"), script.index("/out/run.tcl"))
-            self.assertTrue(script.endswith("grep '^V' /tmp/pg.sp > /out/sources.txt && python3 /code/em_solve.py --netlist /tmp/pg.sp "
+            self.assertTrue(script.endswith("grep '^V' /tmp/pg.sp > /out/sources.txt && python3 /code/reliability/em_solve.py --netlist /tmp/pg.sp "
                                             "--dbu 2000 --out-dir /out > /out/solve.log 2>&1"))
             self.assertEqual("--make-vsrc" in script, supply == "quad")
             if supply == "quad":
@@ -1757,9 +1760,10 @@ class TestExtractErrors(unittest.TestCase):
         self.assertEqual(left, [])
         self.assertFalse(any(os.path.exists(os.path.join(self.out, n)) for n in ("meta.json", "ranking.json", "report.html")))
 
+    @unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR")
     def test_out_dir_inside_a_protected_folder_is_refused_from_any_working_directory(self):
         self._results(sdc=True)
-        flow = em_core.FLOW_DIR
+        flow = self.real_flow
         targets = [os.path.join(flow, "results", "nangate45", "gcd", "x"), os.path.join(flow, "platforms", "x"),
                    os.path.join(em_core.CONGESTION_DIR, "data", "x"), os.path.join(em_core.CONGESTION_DIR, "checkpoints", "x")]
         for cwd in (self.tmp.name, os.path.dirname(flow), flow):
@@ -2317,6 +2321,7 @@ def usage_of(design, kind):
     return next(p for p in em_ranking.limit_usage(design)["per_layer"] if p["kind"] == kind)
 
 
+@unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
 class TestCurrentLimits(unittest.TestCase):
     def _lef(self, text):
         tmp = tempfile.TemporaryDirectory()
@@ -2450,6 +2455,7 @@ class TestOffsetViaRows(unittest.TestCase):
         self.assertEqual((len(out["duplicate_via_rows"]), out["offset_via_rows"]), (1, 0))
 
 
+@unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
 class TestSkyLayerOrder(unittest.TestCase):
     def test_the_order_comes_from_the_technology_file(self):
         self.assertEqual(em_core.layer_order(SKY_LEF), SKY_ORDER)
@@ -2538,7 +2544,7 @@ class TestSkyExtraction(unittest.TestCase):
         self.assertEqual(meta["cut_resistance_ohm"], self.CUTS)
         for key in ("solve_failure", "load_signs"):
             self.assertNotIn(key, meta)
-        self.assertLess(self.script.index("--load-signs"), self.script.index("/code/em_solve.py"))
+        self.assertLess(self.script.index("--load-signs"), self.script.index("/code/reliability/em_solve.py"))
 
     def test_a_failed_solve_finishes_records_why_and_keeps_no_circuit_files(self):
         self._run("sky130hd", written=("sources.txt", "via_flow.csv"), solve_log="Traceback\n" + self.NEGATIVE + "\n")
@@ -2560,6 +2566,7 @@ class TestSkyExtraction(unittest.TestCase):
             self._run("sky130hd", returncode=1)
         self.assertFalse(os.path.exists(os.path.join(self.out, "meta.json")))
 
+    @unittest.skipUnless(os.path.isdir(GCD_DIR), "gcd EM data not present")
     def test_nangate45_keeps_its_script_meta_keys_and_fatal_solve_failure(self):
         self._run("nangate45")
         with open(os.path.join(GCD_DIR, "run.tcl")) as f:
@@ -2567,7 +2574,7 @@ class TestSkyExtraction(unittest.TestCase):
         for words in ("--stub", "--load-signs", "true;", "circuit export failed"):
             self.assertNotIn(words, self.script)
         self.assertTrue(self.script.endswith("> /out/ir_report.txt 2>&1 && grep '^V' /tmp/pg.sp > /out/sources.txt && python3 "
-                                             "/code/em_solve.py --netlist /tmp/pg.sp --dbu 2000 --out-dir /out > /out/solve.log 2>&1"))
+                                             "/code/reliability/em_solve.py --netlist /tmp/pg.sp --dbu 2000 --out-dir /out > /out/solve.log 2>&1"))
         with open(os.path.join(GCD_DIR, "meta.json")) as f:
             self.assertEqual(set(self._meta()), set(json.load(f)))
         os.remove(os.path.join(self.out, "meta.json"))
@@ -2639,6 +2646,7 @@ class TestStubLiberty(unittest.TestCase):
         self.assertEqual(extract_em_segments.LIBERTY_CELL.findall(text), ["tap_1"])
 
 
+@unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
 class TestNoSolve(unittest.TestCase):
     REASON = "the circuit solve wrote no solve.json: ValueError: loads of both signs"
     SIGNS = {"positive": 90, "negative": 2, "zero": 0}
@@ -2729,6 +2737,7 @@ def supplied_from_the_top(**kwargs):
     return design
 
 
+@unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
 class TestLimitConditions(unittest.TestCase):
     def _result(self, **kwargs):
         return em_ranking.rank(supplied_from_the_top(**kwargs), np.zeros((64, 64)))
@@ -2835,6 +2844,7 @@ class TestLoadSigns(unittest.TestCase):
             self.assertEqual(em_core.read_json(out), {"positive": 1, "negative": 1, "zero": 1})
 
 
+@unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
 @unittest.skipUnless(os.path.isdir(GCD_DIR), "gcd EM data not present")
 class TestRealGcd(unittest.TestCase):
     @classmethod

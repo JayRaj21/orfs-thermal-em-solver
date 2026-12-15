@@ -9,8 +9,12 @@ import json
 import math
 import os
 import re
+import sys
 
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 
 A_PER_UM2_TO_MA_PER_CM2 = 100.0
 BOLTZMANN_EV = 8.617333e-5
@@ -24,10 +28,9 @@ AXIS_TOLERANCE_UM = 1e-6
 ENDPOINT_TOLERANCE_UM = 0.001
 VIA_TOLERANCE_UM = 0.3
 SIG_TYPE = {"power": "POWER", "ground": "GROUND"}
-FLOW_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
-CONGESTION_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-PROTECTED = ("results", "platforms", "data", "checkpoints")
-PROTECTED_DIRS = tuple(os.path.join(root, name) for root in (FLOW_DIR, CONGESTION_DIR) for name in PROTECTED)
+FLOW_DIR = paths.flow_dir(required=False)
+CONGESTION_DIR = paths.workspace()
+PROTECTED_DIRS = paths.protected_dirs(FLOW_DIR, CONGESTION_DIR)
 POWER_REPORT = "power_report.txt"
 IR_REPORT = "ir_report.txt"
 SOURCES = "sources.txt"
@@ -45,6 +48,12 @@ def read_json(path: str):
             return json.load(f)
     except (OSError, ValueError) as e:
         raise SystemExit(f"{path} cannot be read as JSON ({type(e).__name__}: {e}); nothing was changed.") from None
+
+
+def require_flow_dir() -> str:
+    if FLOW_DIR is None:
+        raise SystemExit(f"Set {paths.FLOW_ENV} to the ORFS flow/ folder; no flow folder was given.")
+    return FLOW_DIR
 
 
 def refuse_protected(out_dir: str, option: str) -> None:
@@ -655,7 +664,8 @@ def database_via_resistance(cut_ohm: dict, vias: list, cut_between: dict, order:
     return out
 
 
-def load_design(directory: str, flow_dir: str = ".") -> dict:
+def load_design(directory: str, flow_dir: str = None) -> dict:
+    flow_dir = flow_dir or require_flow_dir()
     meta = read_json(os.path.join(directory, "meta.json"))
     geometry = read_json(os.path.join(directory, "geometry.json"))
     net_type = meta.get("net_type", "power")

@@ -7,7 +7,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "reliability"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "reliability"))
 
 import em_compare  # noqa: E402
 import em_core  # noqa: E402
@@ -276,6 +276,7 @@ class TestFiles(unittest.TestCase):
         report = em_compare.build_compare([self._dir("a"), self._dir("b")])
         self.assertNotIn("real workload activity", em_compare.build_html(report))
 
+    @unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
     def test_output_inside_a_protected_folder_is_refused_from_any_working_directory(self):
         here = os.getcwd()
         self.addCleanup(os.chdir, here)
@@ -289,12 +290,14 @@ class TestFiles(unittest.TestCase):
                     em_core.refuse_protected(target, "--out")
             em_core.refuse_protected(os.path.join(self.tmp.name, "out"), "--out")
 
+    @unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
     def test_a_symlink_into_a_protected_folder_is_refused(self):
         link = os.path.join(self.tmp.name, "link")
         os.symlink(os.path.join(em_core.FLOW_DIR, "results"), link)
         with self.assertRaises(SystemExit):
             em_core.refuse_protected(os.path.join(link, "x"), "--out")
 
+    @unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
     def test_the_compare_tool_uses_the_shared_guard(self):
         with mock.patch.object(sys, "argv", ["em_compare.py", "--dirs", "a", "--out", os.path.join(em_core.FLOW_DIR, "platforms", "x")]):
             with self.assertRaises(SystemExit) as cm:

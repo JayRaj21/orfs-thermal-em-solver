@@ -10,10 +10,10 @@ Tests:
   6. Checkpoint save/load round-trip
 
 Run from the flow/ directory:
-  python3 util/ml/congestion/tests/test_models.py
+  python3 tests/test_models.py
 
 Or run a specific test:
-  python3 util/ml/congestion/tests/test_models.py TestModelShapes.test_unet_shapes
+  python3 tests/test_models.py TestModelShapes.test_unet_shapes
 """
 
 import os
@@ -25,8 +25,8 @@ import numpy as np
 import torch
 
 _HERE = os.path.dirname(__file__)
-_MODELS = os.path.join(_HERE, "..", "models")
-_TRAIN = os.path.join(_HERE, "..", "training")
+_MODELS = os.path.join(_HERE, "..", "src", "models")
+_TRAIN = os.path.join(_HERE, "..", "src", "training")
 sys.path.insert(0, _MODELS)
 sys.path.insert(0, _TRAIN)
 
@@ -247,7 +247,7 @@ class TestIRDropDataset(unittest.TestCase):
         Laplacian smoothness term enabled."""
         import sys as _sys
 
-        _sys.path.insert(0, os.path.join(_HERE, "..", "models"))
+        _sys.path.insert(0, os.path.join(_HERE, "..", "src", "models"))
         from irdrop_dataset import IRDropDataset, split_irdrop_dataset
         from unet import CongestionUNet
         from torch.utils.data import DataLoader

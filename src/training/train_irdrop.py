@@ -16,9 +16,9 @@ hotspot and score heads are ignored for this task. At inference time,
 denormalize with dataset.denormalize() to recover volts.
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/train_irdrop.py \\
-      --data-dir util/ml/congestion/data \\
-      --checkpoint-dir util/ml/congestion/checkpoints \\
+  python3 src/training/train_irdrop.py \\
+      --data-dir workspace/data \\
+      --checkpoint-dir workspace/checkpoints \\
       --epochs 100 \\
       --laplacian-weight 0.1
 """
@@ -32,6 +32,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
 
@@ -176,10 +178,10 @@ def main():
     )
     ap.add_argument(
         "--data-dir",
-        default="util/ml/congestion/data",
+        default=paths.data_dir(),
         help="Directory containing *_features.npz and *_irdrop_labels.npz",
     )
-    ap.add_argument("--checkpoint-dir", default="util/ml/congestion/checkpoints")
+    ap.add_argument("--checkpoint-dir", default=paths.checkpoints_dir())
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-3)

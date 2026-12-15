@@ -7,7 +7,7 @@ temperature / constant sensitivity table. No lifetimes in years. The ranking use
 technology file gives DC average limits (sky130hd), a separate section compares each wire and via with them.
 
 From flow/, after extract_em_segments.py has filled the directory:
-  python3 util/ml/congestion/reliability/em_ranking.py --dir util/ml/congestion/experiments/em/nangate45_gcd_base
+  python3 src/reliability/em_ranking.py --dir workspace/experiments/em/nangate45_gcd_base
 
 Writes report.html and ranking.json into --dir.
 """
@@ -28,7 +28,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import em_core  # noqa: E402
 from extract_em_segments import bump_line_matches  # noqa: E402
 
-CONGESTION_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DT_LIST = (5, 10, 20, 40)
 EA_LIST = (0.7, 0.9, 1.1)
 N_LIST = (1, 2)
@@ -1422,7 +1421,7 @@ def main():
     design = em_core.load_design(args.dir)
     meta = design["meta"]
     labels = args.labels or os.path.join(
-        CONGESTION_DIR, "data", f"{meta['design'].replace('/', '_')}_{meta['tag']}_thermal_labels.npz"
+        em_core.CONGESTION_DIR, "data", f"{meta['design'].replace('/', '_')}_{meta['tag']}_thermal_labels.npz"
     )
     pattern, flat = em_core.load_pattern(labels)
     result = rank(design, pattern, args.t_base, flat)

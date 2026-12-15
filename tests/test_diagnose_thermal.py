@@ -2,7 +2,7 @@
 Tests for the thermal diagnostics harness (`training/diagnose_thermal.py`).
 
 Run from the flow/ directory:
-  python3 util/ml/congestion/tests/test_diagnose_thermal.py -v
+  python3 tests/test_diagnose_thermal.py -v
 """
 
 import os
@@ -12,7 +12,7 @@ import unittest
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "training"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "training"))
 
 import diagnose_thermal as dt  # noqa: E402
 

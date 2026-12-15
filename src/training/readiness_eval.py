@@ -15,19 +15,19 @@ at the default base_features=32) and `fno`. `blur` is also accepted and reuses
 `arch_sweep._run_fixed` unchanged (no training).
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/readiness_eval.py \\
+  python3 src/training/readiness_eval.py \\
       --archs unet32,fno,blur --seeds 0,1,2,3,4 \\
-      --out util/ml/congestion/experiments/readiness_sweep.json
+      --out workspace/experiments/readiness_sweep.json
 
-  python3 util/ml/congestion/training/readiness_eval.py \\
+  python3 src/training/readiness_eval.py \\
       --check-identical fileA.json fileB.json --archs fno,unet32 --seeds 0,1,2
 
-  python3 util/ml/congestion/training/readiness_eval.py \\
+  python3 src/training/readiness_eval.py \\
       --compare unet32 fno_lr3e-4,fno_lr3e-3 --holm-m 2 \\
-      --report-from util/ml/congestion/experiments/readiness_sweep.json,/tmp/readiness_lr.json
+      --report-from workspace/experiments/readiness_sweep.json,/tmp/readiness_lr.json
 
-  python3 util/ml/congestion/training/readiness_eval.py \\
-      --wirerc-report --report-from util/ml/congestion/experiments/readiness_sweep.json
+  python3 src/training/readiness_eval.py \\
+      --wirerc-report --report-from workspace/experiments/readiness_sweep.json
 """
 
 import argparse
@@ -42,6 +42,10 @@ from scipy import stats
 from torch.utils.data import DataLoader, Subset
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(_HERE, "..", "models"))
 sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.join(_HERE, "..", "loop"))
@@ -64,10 +68,10 @@ ALL_ARCH_LABELS = TRAINABLE_ARCH_LABELS | {"blur"}
 
 # Resolved relative to this file's location (training/), not the invocation
 # cwd, so the refusal holds regardless of where the tool is run from.
-_CONGESTION_DIR = os.path.dirname(_HERE)
+_WORKSPACE = paths.workspace()
 _FORBIDDEN_OUT_PATHS = {
-    os.path.realpath(os.path.join(_CONGESTION_DIR, "experiments", "arch_sweep.json")),
-    os.path.realpath(os.path.join(_CONGESTION_DIR, "experiments", "irdrop_arch_sweep.json")),
+    os.path.realpath(os.path.join(_WORKSPACE, "experiments", "arch_sweep.json")),
+    os.path.realpath(os.path.join(_WORKSPACE, "experiments", "irdrop_arch_sweep.json")),
 }
 _FORBIDDEN_CKPT_BASENAMES = {"thermal_best.pt", "thermal_last.pt"}
 
@@ -502,7 +506,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--data-dir", default="util/ml/congestion/data")
+    ap.add_argument("--data-dir", default=paths.data_dir())
     ap.add_argument("--archs", default="unet32,fno,blur")
     ap.add_argument("--seeds", default="0,1,2,3,4")
     ap.add_argument("--folds", default=None, help="Comma-separated fold names to restrict to")
@@ -511,7 +515,7 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--label", default=None, help="Override the arch field in written records")
     ap.add_argument("--deterministic-algorithms", action="store_true")
-    ap.add_argument("--out", default="util/ml/congestion/experiments/readiness_sweep.json")
+    ap.add_argument("--out", default=os.path.join(paths.experiments_dir(), "readiness_sweep.json"))
 
     ap.add_argument("--check-identical", nargs=2, default=None, metavar=("A", "B"))
     ap.add_argument(

@@ -1,10 +1,10 @@
 """
 Build one standalone PDF summarising what the tools on this branch can do and what they found.
 
-From flow/:
-  python3 util/ml/congestion/report_pdf.py [--out FILE] [--author NAME]
+From the repository root:
+  python3 src/report_pdf.py [--out FILE] [--author NAME]
 
-Tables and pictures are computed from the stored results under data/, checkpoints/ and experiments/, which are
+Tables and pictures are computed from the stored results under workspace/data, checkpoints and experiments, which are
 not in git. The wording of findings that need a whole study behind them is typed here from the dev log
 (DESIGN_RUNS.md) and README.md, and marked "from the dev log". Writes only the PDF.
 """
@@ -29,11 +29,14 @@ from scipy.ndimage import gaussian_filter  # noqa: E402
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
-for sub in ("reliability", "inference", "training", "models"):
+for sub in ("reliability", "inference", "training", "models", "."):
     sys.path.insert(0, os.path.join(HERE, sub))
 
 import em_core  # noqa: E402
 import em_overview  # noqa: E402
+import paths  # noqa: E402
+
+WORKSPACE = paths.workspace()
 
 PAGE_W, PAGE_H, MARGIN = 8.27, 11.69, 0.75
 WIDTH = PAGE_W - 2 * MARGIN
@@ -211,10 +214,10 @@ def load(path):
 
 def thermal_data():
     import compare_thermal_report as report
-    data = os.path.join(HERE, "data")
-    split = load(os.path.join(HERE, "checkpoints", "power", "thermal_best.pt.json"))
-    saved, truths, features, _ = report.predict_all(os.path.join(HERE, "checkpoints", "thermal_best.pt"), data, "cpu")
-    powered, _, _, _ = report.predict_all(os.path.join(HERE, "checkpoints", "power", "thermal_best.pt"), data, "cpu")
+    data = os.path.join(WORKSPACE, "data")
+    split = load(os.path.join(WORKSPACE, "checkpoints", "power", "thermal_best.pt.json"))
+    saved, truths, features, _ = report.predict_all(os.path.join(WORKSPACE, "checkpoints", "thermal_best.pt"), data, "cpu")
+    powered, _, _, _ = report.predict_all(os.path.join(WORKSPACE, "checkpoints", "power", "thermal_best.pt"), data, "cpu")
     estimates = {k: report.load_power_estimate(report.power_path(p)) for k, p in features.items()}
     width = report.choose_blur(estimates, truths, split["train_keys"])
     maps = {k: {"truth": truths[k], "saved": report.rescale(saved[k]), "power": report.rescale(powered[k]),
@@ -224,7 +227,7 @@ def thermal_data():
 
 
 def ir_data():
-    stored = load(os.path.join(HERE, "experiments", "symmetric_eval.json"))
+    stored = load(os.path.join(WORKSPACE, "experiments", "symmetric_eval.json"))
     per = {}
     for run in stored["runs"]:
         if run["track"] != "irdrop" or run["arch"] not in ("unet32", "fno") or run.get("frac", 1.0) != 1.0:
@@ -241,11 +244,11 @@ def ir_data():
 
 
 def run_ranking(name):
-    return load(os.path.join(HERE, "experiments", "em", name, "ranking.json"))
+    return load(os.path.join(WORKSPACE, "experiments", "em", name, "ranking.json"))
 
 
 def comparison(name):
-    return load(os.path.join(HERE, "experiments", "em", name, "compare.json"))
+    return load(os.path.join(WORKSPACE, "experiments", "em", name, "compare.json"))
 
 
 def worst(ranking, kind):
@@ -326,8 +329,8 @@ def capabilities(doc):
         ["nangate45, sky130, asap7, gf180, ihp-sg13g2", "Chip manufacturing technologies the designs were built for"],
         ["gcd, ibex, swerv, aes, jpeg, riscv32i", "Example circuits, from very small (gcd) to larger"],
     ], [38, 62])
-    doc.text("Main commands, run from the repository's flow/ folder:", gap=0.04)
-    doc.table(["Command (python3 util/ml/congestion/...)", "Result"], [
+    doc.text("Main commands, run from the repository root:", gap=0.04)
+    doc.table(["Command (python3 src/...)", "Result"], [
         ["research.py demo --design nangate45/gcd", "One page: heat, IR drop and electromigration for a design"],
         ["research.py list", "Which designs have which results"],
         ["inference/predict_thermal.py", "A predicted relative heat map"],
@@ -367,7 +370,7 @@ def thermal_section(doc, thermal):
     doc.text("A single before-and-after comparison with a network that is also given the power map is deliberately left "
              "out: its score depends heavily on which saved copy of the model is kept, which is chosen on only 4 designs, "
              "so it is not evidence either way. The test below is the fair comparison.", size=8.8, color=MUTED)
-    analysis = load(os.path.join(HERE, "experiments", "family_holdout.json"))["analysis"]
+    analysis = load(os.path.join(WORKSPACE, "experiments", "family_holdout.json"))["analysis"]
     rows = [[name, str(row[0])] + [f"{row[1][m] * 1000:.1f}" for m in ("net", "blur", "linear")]
             for name, row in analysis["table"].items()]
     doc.sub("The stricter test: leave a whole circuit family out")
@@ -443,7 +446,7 @@ def em_section(doc):
     rows = []
     for d in names:
         r = runs[d]
-        die = load(os.path.join(HERE, "experiments", "em", f"nangate45_{d}_base", "geometry.json"))["die"]
+        die = load(os.path.join(WORKSPACE, "experiments", "em", f"nangate45_{d}_base", "geometry.json"))["die"]
         wire, via = worst(r, "wire"), worst(r, "via")
         counts = {k: sum(u["kind"] == k for u in r["units"]) for k in ("wire", "via")}
         watts = (r["design"].get("power_source") or {}).get("watts")
@@ -583,7 +586,7 @@ def closing(doc):
     doc.text("The code, tests and dev log are in the repository. The routed designs, extracted data, trained models and "
              "result files are not: they live on the author's machine. Regenerating them needs Docker, OpenROAD and "
              "HotSpot and many hours; the Docker image is not pinned to exact versions, so figures may not match exactly. "
-             "The README in flow/util/ml/congestion lists the commands, and DESIGN_RUNS.md records every experiment, "
+             "The README lists the commands, and DESIGN_RUNS.md records every experiment, "
              "including those that failed.")
 
 
@@ -608,7 +611,7 @@ def build(out, author=""):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default=os.path.join(HERE, "experiments", "report", "research_summary.pdf"))
+    ap.add_argument("--out", default=os.path.join(WORKSPACE, "experiments", "report", "research_summary.pdf"))
     ap.add_argument("--author", default="", help="name to print; none by default")
     args = ap.parse_args()
     em_core.refuse_protected(os.path.dirname(os.path.abspath(args.out)), "--out")

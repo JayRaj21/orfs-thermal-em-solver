@@ -12,7 +12,7 @@
 # total power and package model used for the thermal labels.
 #
 # Usage (from flow/):
-#   bash util/ml/congestion/loop/knob_variants.sh \
+#   bash archive/loop/knob_variants.sh \
 #       --design sky130hd/riscv32i \
 #       --addons 0.05,0.15,0.30,0.45,0.60,0.75 \
 #       [--pads 0] [--dry-run]
@@ -42,7 +42,7 @@
 # first designs used the image copy; see DESIGN_RUNS.md, 2026-09-20.
 
 set -euo pipefail
-cd "$(dirname "$0")/../../../.."   # → flow/
+cd "${ORFS_FLOW_DIR:?set ORFS_FLOW_DIR to the ORFS flow/ folder}"   # -> flow/ (docker_shell mounts it at /work)
 
 DESIGN=""
 PADS="0"

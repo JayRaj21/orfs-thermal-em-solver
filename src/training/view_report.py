@@ -10,15 +10,15 @@ It does not recompute any statistic, so the page can never say something
 that disagrees with the text summary.
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/arch_sweep.py --track thermal \\
-      --out util/ml/congestion/experiments/arch_sweep.json --analyze
-  python3 util/ml/congestion/training/arch_sweep.py --track irdrop \\
-      --out util/ml/congestion/experiments/irdrop_arch_sweep.json --analyze
+  python3 src/training/arch_sweep.py --track thermal \\
+      --out workspace/experiments/arch_sweep.json --analyze
+  python3 src/training/arch_sweep.py --track irdrop \\
+      --out workspace/experiments/irdrop_arch_sweep.json --analyze
 
-  python3 util/ml/congestion/training/view_report.py \\
-      util/ml/congestion/experiments/arch_sweep_report_data.json \\
-      util/ml/congestion/experiments/irdrop_arch_sweep_report_data.json \\
-      --out util/ml/congestion/experiments/bakeoff_report.html
+  python3 src/training/view_report.py \\
+      workspace/experiments/arch_sweep_report_data.json \\
+      workspace/experiments/irdrop_arch_sweep_report_data.json \\
+      --out workspace/experiments/bakeoff_report.html
 
 Then open the file in any browser. One or two report_data.json files may
 be given (one renders a single track; two renders both as sections on one

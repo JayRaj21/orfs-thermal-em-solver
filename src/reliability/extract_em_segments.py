@@ -14,10 +14,10 @@ Collect what the electromigration ranking needs for one routed design:
                   resistance of one via cut per cut layer
   load_signs.json sky130hd only: how many loads of the exported circuit are positive, negative and zero
 
-From flow/ (needs Docker; reads results/ and platforms/ read-only):
-  python3 util/ml/congestion/reliability/extract_em_segments.py --design nangate45/gcd
+Needs ORFS_FLOW_DIR set and Docker; reads results/ and platforms/ read-only):
+  python3 src/reliability/extract_em_segments.py --design nangate45/gcd
 
-Output goes to util/ml/congestion/experiments/em/<platform>_<design>_<tag>[_<NET>][_act<scale>][_nopin|_quad|_bumps<P>s<S>[_i<N>]]/ (the net
+Output goes to workspace/experiments/em/<platform>_<design>_<tag>[_<NET>][_act<scale>][_nopin|_quad|_bumps<P>s<S>[_i<N>]]/ (the net
 suffix is left off for VDD, the scale suffix for 1, the supply suffix for the design's own supply). --net VSS analyses
 the ground grid; --activity-scale S multiplies the input switching activity of the power report by S (default 0.1,
 duty 0.5). --supply nopin removes the net's own block pins in memory before the analysis (PDNSim then uses its default
@@ -240,7 +240,10 @@ def default_out_dir(design: str, tag: str, net: str, scale: float, supply: str =
     name = (design.replace("/", "_") + f"_{tag}" + ("" if net == "VDD" else f"_{net}") + ("" if scale == 1 else f"_act{scale:g}")
             + SUPPLY_SUFFIX[supply] + (f"{bump_pitch:g}s{bump_size:g}" if supply == "bumps" else "")
             + ("" if bump_interval is None else f"_i{bump_interval}"))
-    return os.path.join("util", "ml", "congestion", "experiments", "em", name)
+    sys.path.insert(0, _HERE)
+    import em_core  # not at the top: the geometry step runs inside OpenROAD
+
+    return os.path.join(em_core.CONGESTION_DIR, "experiments", "em", name)
 
 
 def _supply_words(supply: str, pitch, size, interval=None) -> str:
@@ -302,7 +305,7 @@ def run_design(design: str, tag: str, net: str, out_dir: str, activity_scale: fl
     if not activity_scale > 0:
         raise SystemExit(f"--activity-scale must be above 0 (got {activity_scale})")
     em_core.refuse_protected(out_dir, "--out-dir")
-    flow = os.getcwd()
+    flow = em_core.require_flow_dir()
     results = os.path.join(flow, "results", platform, name, tag)
     if not os.path.exists(os.path.join(results, "6_final.odb")):
         raise SystemExit(f"No routed design at {results}")
@@ -338,27 +341,27 @@ def run_design(design: str, tag: str, net: str, out_dir: str, activity_scale: fl
     with open(os.path.join(out_dir, "run.tcl"), "w") as f:
         f.write(_tcl(spec["lib"], stub, activity_command, net, net_voltage, supply_commands, analyze, write_spice))
     sources = "grep '^V' /tmp/pg.sp > /out/sources.txt"
-    solve = f"python3 /code/em_solve.py --netlist /tmp/pg.sp --dbu {spec['dbu']} --out-dir /out > /out/solve.log 2>&1"
+    solve = f"python3 /code/reliability/em_solve.py --netlist /tmp/pg.sp --dbu {spec['dbu']} --out-dir /out > /out/solve.log 2>&1"
     if may_fail:
         # the failure is read back from the files by solve_failure and recorded in meta.json
-        signs = "python3 /code/extract_em_segments.py --load-signs --netlist /tmp/pg.sp --out /out/load_signs.json >> /out/stub.log 2>&1"
+        signs = "python3 /code/reliability/extract_em_segments.py --load-signs --netlist /tmp/pg.sp --out /out/load_signs.json >> /out/stub.log 2>&1"
         solve = f"{{ ! grep -qF '{EXPORT_FAILED}' /out/ir_report.txt && {sources} && {{ {signs}; {solve}; }}; true; }}"
     else:
         solve = f"{sources} && {solve}"
     # geometry reads the .odb from disk, so removing pins in memory leaves it unchanged
     script = (
-        _OPENROAD + "$B -no_init -python -exit /code/extract_em_segments.py --geometry "
+        _OPENROAD + "$B -no_init -python -exit /code/reliability/extract_em_segments.py --geometry "
         f"--odb /design/6_final.odb --net {net} --out /out/geometry.json > /out/geometry.log 2>&1 && "
-        + (f"python3 /code/extract_em_segments.py --make-vsrc --geometry-json /out/geometry.json --net-voltage {net_voltage:g} "
+        + (f"python3 /code/reliability/extract_em_segments.py --make-vsrc --geometry-json /out/geometry.json --net-voltage {net_voltage:g} "
            "--out /out/vsrc.loc >> /out/geometry.log 2>&1 && " if supply == "quad" else "")
-        + ("$B -no_init -python -exit /code/extract_em_segments.py --stub --odb /design/6_final.odb "
+        + ("$B -no_init -python -exit /code/reliability/extract_em_segments.py --stub --odb /design/6_final.odb "
            f"--liberty /plat/{spec['lib']} --out /out/stub.lib --summary /out/stub.json > /out/stub.log 2>&1 && " if stub else "")
         + f"$B -no_init -exit /out/run.tcl > /out/ir_report.txt 2>&1 && {solve}"
     )
     cmd = [
         "docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", "-e", "PYTHONDONTWRITEBYTECODE=1",
         "-v", f"{results}:/design:ro", "-v", f"{os.path.join(flow, 'platforms', platform)}:/plat:ro",
-        "-v", f"{_HERE}:/code:ro", "-v", f"{os.path.abspath(out_dir)}:/out", IMAGE, "bash", "-c", script,
+        "-v", f"{os.path.dirname(_HERE)}:/code:ro", "-v", f"{os.path.abspath(out_dir)}:/out", IMAGE, "bash", "-c", script,
     ]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL)
     wanted = ("em.rpt", "ir_report.txt", "geometry.json") + (() if may_fail else SOLVE_FILES) + (("stub.json",) if stub else ())

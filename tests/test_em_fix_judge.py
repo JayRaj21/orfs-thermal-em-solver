@@ -8,7 +8,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "reliability"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "reliability"))
 
 import em_fix_judge as judge  # noqa: E402
 

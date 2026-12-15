@@ -2,7 +2,7 @@
 Tests for the symmetric re-evaluation harness (`training/symmetric_eval.py`).
 
 Run from the flow/ directory:
-  python3 util/ml/congestion/tests/test_symmetric_eval.py -v
+  python3 tests/test_symmetric_eval.py -v
 """
 
 import json
@@ -16,14 +16,14 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "training"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "training"))
 sys.path.insert(0, _HERE)
 
 import symmetric_eval as se  # noqa: E402
 from test_arch_sweep import _make_synthetic_dataset, _make_synthetic_irdrop_dataset  # noqa: E402
 
-SCRIPT = os.path.join(_HERE, "..", "training", "symmetric_eval.py")
-FLOW_DIR = os.path.abspath(os.path.join(_HERE, "..", "..", "..", ".."))
+SCRIPT = os.path.join(_HERE, "..", "src", "training", "symmetric_eval.py")
+REPO_DIR = os.path.abspath(os.path.join(_HERE, ".."))
 
 
 class P1Test(unittest.TestCase):
@@ -195,12 +195,12 @@ class CliTest(unittest.TestCase):
             maker(data)
             out = os.path.join(tmp, "out.json")
             base = [sys.executable, SCRIPT, "--data-dir", data, "--out", out, "--track", track]
-            r = subprocess.run(base + ["--stage", "baselines", "--tracks", track], cwd=FLOW_DIR, capture_output=True, text=True)
+            r = subprocess.run(base + ["--stage", "baselines", "--tracks", track], cwd=REPO_DIR, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             args = base + ["--stage", "train", "--archs", "unet32", "--seeds", "0", "--epochs", "1", "--folds", "gcd"]
-            r = subprocess.run(args, cwd=FLOW_DIR, capture_output=True, text=True)
+            r = subprocess.run(args, cwd=REPO_DIR, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            r = subprocess.run(args, cwd=FLOW_DIR, capture_output=True, text=True)
+            r = subprocess.run(args, cwd=REPO_DIR, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             with open(out) as f:
                 payload = json.load(f)

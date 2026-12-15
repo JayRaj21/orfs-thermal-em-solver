@@ -6,11 +6,11 @@ The pass criteria are pre-registered in DESIGN_RUNS.md (2026-09-25) and fixed
 here as constants; do not change them after results have been seen.
 
 Usage (from flow/):
-  python3 util/ml/congestion/loop/gate_rank.py \\
-      --variant-dir util/ml/congestion/experiments/thermal_loop/data \\
+  python3 archive/loop/gate_rank.py \\
+      --variant-dir workspace/experiments/thermal_loop/data \\
       --designs sky130hd/riscv32i,gf180/riscv32i,sky130hs/aes,sky130hd/ibex \\
       --checkpoint-map riscv32i=<ckpt>,aes=<ckpt>,ibex=<ckpt> \\
-      --out util/ml/congestion/experiments/thermal_loop/gate.json \\
+      --out workspace/experiments/thermal_loop/gate.json \\
       [--markdown gate.md] [--min-points 4] [--all-variants] [--data-dir <base data>] \\
       [--expect-epochs N] [--expect-seed S]
 
@@ -43,13 +43,14 @@ import tempfile
 EXIT_PASS, EXIT_FAIL, EXIT_INCONCLUSIVE, EXIT_ERROR = 0, 1, 2, 3
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, "..", "..", "src")
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "models"))
-sys.path.insert(0, os.path.join(HERE, "..", "inference"))
-sys.path.insert(0, os.path.join(HERE, "..", "training"))
+for _sub in (".", "loop", "models", "inference", "training"):
+    sys.path.insert(0, os.path.join(SRC, _sub))
 
 try:
     import numpy as np
+    import paths
     import torch
     from scipy import stats
 
@@ -476,7 +477,7 @@ def main():
     ap.add_argument("--checkpoint-map", required=True, type=parse_ckpt_map)
     ap.add_argument("--out", required=True)
     ap.add_argument("--markdown")
-    ap.add_argument("--data-dir", default=os.path.join(HERE, "..", "data"), help="base training data, used to check the leakage guard")
+    ap.add_argument("--data-dir", default=paths.data_dir(), help="base training data, used to check the leakage guard")
     ap.add_argument("--min-points", type=int, default=DEFAULT_MIN_POINTS)
     ap.add_argument("--all-variants", action="store_true", help="include tags off the pre-registered grid (exploratory)")
     ap.add_argument("--expect-epochs", type=int, help="refuse any checkpoint whose sidecar epochs differ")

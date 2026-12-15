@@ -13,19 +13,19 @@ settings, with explicit seeding and an `augment=False` held-out evaluation
 set, so results can be paired per design and averaged over seeds.
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/laplacian_sweep.py \\
-      --data-dir util/ml/congestion/data \\
-      --out util/ml/congestion/experiments/laplacian_sweep.json \\
+  python3 src/training/laplacian_sweep.py \\
+      --data-dir workspace/data \\
+      --out workspace/experiments/laplacian_sweep.json \\
       --lambdas 0,0.01,0.1 --seeds 0,1,2 --protocol lodo --epochs 120
 
-  python3 util/ml/congestion/training/laplacian_sweep.py \\
-      --out util/ml/congestion/experiments/laplacian_sweep.json --analyze
+  python3 src/training/laplacian_sweep.py \\
+      --out workspace/experiments/laplacian_sweep.json --analyze
 
-  python3 util/ml/congestion/training/laplacian_sweep.py \\
+  python3 src/training/laplacian_sweep.py \\
       --track irdrop --lambdas 0,0.01,0.1 --seeds 0,1,2,3,4 \\
       --protocol lodo --epochs 120
 
-  python3 util/ml/congestion/training/laplacian_sweep.py \\
+  python3 src/training/laplacian_sweep.py \\
       --track irdrop --analyze
 """
 
@@ -41,6 +41,8 @@ import torch.nn as nn
 from scipy import stats
 from torch.utils.data import DataLoader, Subset
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
 
@@ -166,7 +168,7 @@ TRACKS = {
         "metadata_columns": ["ptp_c", "contrast", "corr_t_p", "distinct_values"],
         "confound_specs": [{"key": "contrast", "transforms": ["raw", "log10"]}],
         "strata_fn": _thermal_strata,
-        "default_out": "util/ml/congestion/experiments/laplacian_sweep.json",
+        "default_out": os.path.join(paths.experiments_dir(), "laplacian_sweep.json"),
         "default_sensitivity_exclude": "asap7_gcd_base",
     },
     "irdrop": {
@@ -191,7 +193,7 @@ TRACKS = {
             {"key": "occupancy", "transforms": ["raw"]},
         ],
         "strata_fn": _irdrop_strata,
-        "default_out": "util/ml/congestion/experiments/irdrop_laplacian_sweep.json",
+        "default_out": os.path.join(paths.experiments_dir(), "irdrop_laplacian_sweep.json"),
         "default_sensitivity_exclude": "nangate45_gcd_base",
     },
 }
@@ -707,7 +709,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--data-dir", default="util/ml/congestion/data")
+    ap.add_argument("--data-dir", default=paths.data_dir())
     ap.add_argument("--track", choices=["thermal", "irdrop"], default="thermal")
     ap.add_argument("--out", default=None)
     ap.add_argument("--lambdas", default="0,0.01,0.1")

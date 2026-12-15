@@ -3,7 +3,7 @@ Tests for the pluggable thermal architecture (`models/thermal_arch.py`) and
 the `--arch` plumbing through `train_thermal.py` / `predict_thermal.py`.
 
 Run from the flow/ directory:
-  python3 util/ml/congestion/tests/test_thermal_arch.py -v
+  python3 tests/test_thermal_arch.py -v
 """
 
 import json
@@ -17,9 +17,9 @@ import numpy as np
 import torch
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_MODELS = os.path.join(_HERE, "..", "models")
-_TRAINING = os.path.join(_HERE, "..", "training")
-_INFERENCE = os.path.join(_HERE, "..", "inference")
+_MODELS = os.path.join(_HERE, "..", "src", "models")
+_TRAINING = os.path.join(_HERE, "..", "src", "training")
+_INFERENCE = os.path.join(_HERE, "..", "src", "inference")
 sys.path.insert(0, _MODELS)
 sys.path.insert(0, _TRAINING)
 sys.path.insert(0, _INFERENCE)
@@ -39,7 +39,7 @@ from train_thermal import fit  # noqa: E402
 
 from test_arch_sweep import _make_synthetic_dataset  # noqa: E402
 
-FLOW_DIR = os.path.abspath(os.path.join(_HERE, "..", "..", "..", ".."))
+REPO_DIR = os.path.abspath(os.path.join(_HERE, ".."))
 TRAIN_THERMAL_PATH = os.path.join(_TRAINING, "train_thermal.py")
 PREDICT_THERMAL_PATH = os.path.join(_INFERENCE, "predict_thermal.py")
 
@@ -212,7 +212,7 @@ class TestTrainPredictCLI(unittest.TestCase):
             "--batch-size",
             "2",
         ]
-        result = subprocess.run(train_cmd, cwd=FLOW_DIR, capture_output=True, text=True)
+        result = subprocess.run(train_cmd, cwd=REPO_DIR, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
         ckpt = os.path.join(self.ckpt_dir, "thermal_best.pt")
@@ -233,7 +233,7 @@ class TestTrainPredictCLI(unittest.TestCase):
             "--out",
             out_npz,
         ]
-        result = subprocess.run(predict_cmd, cwd=FLOW_DIR, capture_output=True, text=True)
+        result = subprocess.run(predict_cmd, cwd=REPO_DIR, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("arch=fno", result.stdout)
 

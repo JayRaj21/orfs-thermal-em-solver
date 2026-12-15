@@ -9,12 +9,14 @@ import torch
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for sub in ("training", "models", "loop", "data_collection"):
-    sys.path.insert(0, os.path.join(_HERE, "..", sub))
+    sys.path.insert(0, os.path.join(_HERE, "..", "src", sub))
 
+sys.path.insert(0, os.path.join(_HERE, "..", "src"))
+import paths  # noqa: E402
 import thermal_inputs as ti  # noqa: E402
 from thermal_dataset import ThermalDataset  # noqa: E402
 
-DATA = os.path.join(_HERE, "..", "data")
+DATA = paths.data_dir()
 
 
 def _write_design(directory, name, rng):
@@ -88,7 +90,7 @@ class TestGuards(unittest.TestCase):
                 train_thermal.check_checkpoint_dir(d, "raw")
 
     def test_power_argument(self):
-        sys.path.insert(0, os.path.join(_HERE, "..", "inference"))
+        sys.path.insert(0, os.path.join(_HERE, "..", "src", "inference"))
         from predict_thermal import check_power_argument
 
         check_power_argument("raw", "d/a_features.npz", None)

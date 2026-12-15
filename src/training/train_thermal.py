@@ -13,9 +13,9 @@ hotspot and score heads are ignored for this task. At inference time,
 denormalize with dataset.denormalize() to recover °C values.
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/train_thermal.py \\
-      --data-dir util/ml/congestion/data \\
-      --checkpoint-dir util/ml/congestion/checkpoints \\
+  python3 src/training/train_thermal.py \\
+      --data-dir workspace/data \\
+      --checkpoint-dir workspace/checkpoints \\
       --epochs 100 \\
       --laplacian-weight 0.1
 """
@@ -32,6 +32,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
 
@@ -39,9 +41,15 @@ from thermal_dataset import ThermalDataset, split_thermal_dataset
 from thermal_arch import ARCH_CHOICES, DEFAULT_ARCH_KWARGS, build_thermal_model, thermal_heatmap, write_sidecar
 from thermal_inputs import INPUT_MODES, PowerThermalDataset, in_channels
 
-_DEFAULT_CHECKPOINT_DIR = "util/ml/congestion/checkpoints"
-# The same folder found from this file, so the guard works from any directory.
-_STANDARD_CHECKPOINT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "checkpoints")
+_DEFAULT_CHECKPOINT_DIR = paths.checkpoints_dir()
+# The same folder the default points at, so the guard works from any directory.
+_STANDARD_CHECKPOINT_DIR = paths.checkpoints_dir()
+
+
+def _workspace_relative(path: str) -> str:
+    """The folder as workspace/... (or just its name outside the workspace), so a sidecar does not record where it is on this machine."""
+    relative = os.path.relpath(os.path.realpath(path), paths.workspace())
+    return os.path.basename(os.path.normpath(path)) if relative.startswith("..") else os.path.join("workspace", relative)
 
 
 def check_checkpoint_dir(directory: str, inputs: str) -> None:
@@ -281,7 +289,7 @@ def train(args):
         "deterministic_algorithms": args.deterministic_algorithms,
         "best_val_mse": result["best_val_mse"],
         "best_epoch": result["best_epoch"],
-        "data_dir": args.data_dir,
+        "data_dir": _workspace_relative(args.data_dir),
         "data_keys_sha256": _keys_sha256(all_keys),
         "train_keys": train_keys,
         "val_keys": val_keys,
@@ -298,13 +306,13 @@ def main():
     )
     ap.add_argument(
         "--data-dir",
-        default="util/ml/congestion/data",
+        default=paths.data_dir(),
         help="Directory containing *_features.npz and *_thermal_labels.npz",
     )
     ap.add_argument(
         "--checkpoint-dir",
         default=None,
-        help="Default: util/ml/congestion/checkpoints, or its power/ subfolder with --inputs power",
+        help="Default: workspace/checkpoints, or its power/ subfolder with --inputs power",
     )
     ap.add_argument(
         "--inputs",

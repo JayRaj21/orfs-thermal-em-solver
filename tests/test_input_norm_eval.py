@@ -2,7 +2,7 @@
 Tests for the input-normalisation experiment (`training/input_norm_eval.py`).
 
 Run from the flow/ directory:
-  python3 util/ml/congestion/tests/test_input_norm_eval.py -v
+  python3 tests/test_input_norm_eval.py -v
 """
 
 import os
@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "training"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "training"))
 sys.path.insert(0, _HERE)
 
 import input_norm_eval as ine  # noqa: E402

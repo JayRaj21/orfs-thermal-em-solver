@@ -10,7 +10,7 @@ One design (inside Docker, under `openroad -python`):
       --odb <3_place.odb> --out <name>_power_estimate.npz
 
 Every design that already has features (run on the host, from flow/):
-  python3 util/ml/congestion/data_collection/extract_power_estimate.py --backfill
+  python3 src/data_collection/extract_power_estimate.py --backfill
 """
 
 import argparse
@@ -59,6 +59,13 @@ def odb_relpath(name: str) -> str:
     return f"{platform}/{design}/{tag}/3_place.odb"
 
 
+def _workspace_data_dir() -> str:
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    import paths
+
+    return paths.data_dir()
+
+
 def backfill(data_dir: str) -> None:
     flow = os.getcwd()
     names = sorted(f[: -len("_features.npz")] for f in os.listdir(data_dir) if f.endswith("_features.npz"))
@@ -90,10 +97,10 @@ def main():
     ap.add_argument("--out", help="Output .npz for one design")
     ap.add_argument("--backfill", action="store_true", help="Host mode: all designs with features")
     ap.add_argument("--batch", nargs="*", help=argparse.SUPPRESS)
-    ap.add_argument("--data-dir", default="util/ml/congestion/data")
+    ap.add_argument("--data-dir", default=None, help="default: the workspace data folder")
     args = ap.parse_args()
     if args.backfill:
-        backfill(args.data_dir)
+        backfill(args.data_dir or _workspace_data_dir())
     elif args.batch is not None:
         for name in args.batch:
             extract_one(f"/results/{odb_relpath(name)}", f"/data/{name}_power_estimate.npz")

@@ -3,7 +3,7 @@ Tests for the thermal architecture-sweep harness (`training/arch_sweep.py`)
 and the FNO model (`models/fno.py`).
 
 Run from the flow/ directory:
-  python3 util/ml/congestion/tests/test_arch_sweep.py -v
+  python3 tests/test_arch_sweep.py -v
 """
 
 import json
@@ -18,8 +18,8 @@ import torch
 from scipy.ndimage import gaussian_filter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_MODELS = os.path.join(_HERE, "..", "models")
-_TRAINING = os.path.join(_HERE, "..", "training")
+_MODELS = os.path.join(_HERE, "..", "src", "models")
+_TRAINING = os.path.join(_HERE, "..", "src", "training")
 sys.path.insert(0, _MODELS)
 sys.path.insert(0, _TRAINING)
 
@@ -28,7 +28,7 @@ from fno import FNO2d  # noqa: E402
 import arch_sweep  # noqa: E402
 
 ARCH_SWEEP_PATH = os.path.join(_TRAINING, "arch_sweep.py")
-FLOW_DIR = os.path.abspath(os.path.join(_HERE, "..", "..", "..", ".."))
+REPO_DIR = os.path.abspath(os.path.join(_HERE, ".."))
 
 GRID = 64
 
@@ -226,7 +226,7 @@ class TestTrainCLI(unittest.TestCase):
             "--out",
             self.out,
         ] + extra_args
-        return subprocess.run(cmd, cwd=FLOW_DIR, capture_output=True, text=True)
+        return subprocess.run(cmd, cwd=REPO_DIR, capture_output=True, text=True)
 
     def test_unet8_two_epochs_one_record_per_design(self):
         result = self._run_cli(
@@ -298,7 +298,7 @@ class TestIRDropTrainAndAnalyzeCLI(unittest.TestCase):
             "--out",
             self.out,
         ] + extra_args
-        return subprocess.run(cmd, cwd=FLOW_DIR, capture_output=True, text=True)
+        return subprocess.run(cmd, cwd=REPO_DIR, capture_output=True, text=True)
 
     def test_train_and_analyze_end_to_end(self):
         result = self._run_cli(
@@ -338,7 +338,7 @@ class TestIRDropTrainAndAnalyzeCLI(unittest.TestCase):
         view_report_path = os.path.join(os.path.dirname(ARCH_SWEEP_PATH), "view_report.py")
         result = subprocess.run(
             [sys.executable, view_report_path, report_data_path, "--out", html_out],
-            cwd=FLOW_DIR,
+            cwd=REPO_DIR,
             capture_output=True,
             text=True,
         )

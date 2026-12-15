@@ -6,7 +6,7 @@
 # The pass criteria are pre-registered in DESIGN_RUNS.md (2026-09-25).
 #
 # Usage (from anywhere; the script anchors itself to flow/):
-#   bash util/ml/congestion/loop/run_gate.sh [--designs a,b,c,d] \
+#   bash archive/loop/run_gate.sh [--designs a,b,c,d] \
 #       [--addons 0.05,0.15,0.30,0.45,0.60,0.75] [--skip-place] [--skip-extract] \
 #       [--skip-train] [--epochs 200] [--dry-run]
 #
@@ -39,11 +39,11 @@
 # gate_rank.py (experiments/thermal_loop/). Every tag this script passes is
 # checked against ^dn_[0-9]{3}$, so `base` can never be named, and before and
 # after a real run a fingerprint of every results/*/*/base file and of
-# util/ml/congestion/data/ is compared; a change aborts with an error.
+# workspace/data/ is compared; a change aborts with an error.
 
 set -uo pipefail
-cd "$(dirname "$0")/../../../.."   # -> flow/
-if [ ! -x util/docker_shell ] || [ ! -f util/ml/congestion/loop/gate_rank.py ]; then
+cd "${ORFS_FLOW_DIR:?set ORFS_FLOW_DIR to the ORFS flow/ folder}"   # -> flow/ (docker_shell mounts it at /work)
+if [ ! -x util/docker_shell ] || [ ! -f archive/loop/gate_rank.py ]; then
     echo "Not anchored at flow/ (pwd=$(pwd))" >&2
     exit 3
 fi
@@ -70,10 +70,11 @@ if [[ ! "$EPOCHS" =~ ^[0-9]+$ ]] || [ "$EPOCHS" -lt 1 ]; then
 fi
 MIN_GATE_EPOCHS=100
 
-LOOP=util/ml/congestion/loop
-DATA_DIR=util/ml/congestion/data
-CKPT_DIR=util/ml/congestion/checkpoints
-EXP_DIR=util/ml/congestion/experiments/thermal_loop
+LOOP=archive/loop
+TRAIN_LOOP=src/loop
+DATA_DIR=workspace/data
+CKPT_DIR=workspace/checkpoints
+EXP_DIR=workspace/experiments/thermal_loop
 LOG="${EXP_DIR}/gate_run.log"
 
 IFS=',' read -ra design_list <<< "$DESIGNS"
@@ -195,9 +196,9 @@ for fam in "${families[@]}"; do
     ckpt_map+="${ckpt_map:+,}${fam}=${ckpt}"
     failures_before=$stage_failures
     if [ "$SKIP_TRAIN" -eq 0 ]; then
-        run "train ${fam}" python3 "${LOOP}/train_lodo.py" --data-dir "$DATA_DIR" --holdout-design "$fam" --out "$ckpt" --epochs "$EPOCHS" --seed 0 --reuse-if-valid
+        run "train ${fam}" python3 "${TRAIN_LOOP}/train_lodo.py" --data-dir "$DATA_DIR" --holdout-design "$fam" --out "$ckpt" --epochs "$EPOCHS" --seed 0 --reuse-if-valid
     fi
-    run "verify ${fam}" python3 "${LOOP}/train_lodo.py" --data-dir "$DATA_DIR" --holdout-design "$fam" --out "$ckpt" --epochs "$EPOCHS" --seed 0 --verify-only
+    run "verify ${fam}" python3 "${TRAIN_LOOP}/train_lodo.py" --data-dir "$DATA_DIR" --holdout-design "$fam" --out "$ckpt" --epochs "$EPOCHS" --seed 0 --verify-only
     if [ "$stage_failures" -gt "$failures_before" ]; then
         train_failed+=("$fam")
     fi

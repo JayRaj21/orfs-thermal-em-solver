@@ -8,19 +8,19 @@ the worst-drop point in that specific design. Normalisation is per-sample
 Two usage modes:
 
   1. From pre-extracted feature/label files (no OpenROAD needed):
-       python3 util/ml/congestion/inference/predict_irdrop.py \\
-           --features   util/ml/congestion/data/<label>_features.npz \\
-           --irdrop-features util/ml/congestion/data/<label>_irdrop_labels.npz \\
-           --checkpoint util/ml/congestion/checkpoints/irdrop_best.pt \\
+       python3 src/inference/predict_irdrop.py \\
+           --features   workspace/data/<label>_features.npz \\
+           --irdrop-features workspace/data/<label>_irdrop_labels.npz \\
+           --checkpoint workspace/checkpoints/irdrop_best.pt \\
            --out        predicted_irdrop.npz
 
   2. From a routed ODB (requires openroad/orfs:latest and extracts features
      + PDN geometry automatically via docker_shell):
-       python3 util/ml/congestion/inference/predict_irdrop.py \\
+       python3 src/inference/predict_irdrop.py \\
            --odb        /work/results/<platform>/<design>/<tag>/6_final.odb \\
            --spef       /work/results/<platform>/<design>/<tag>/6_final.spef \\
            --liberty    /work/platforms/<platform>/lib/<lib>.lib \\
-           --checkpoint util/ml/congestion/checkpoints/irdrop_best.pt \\
+           --checkpoint workspace/checkpoints/irdrop_best.pt \\
            --out        predicted_irdrop.npz
 
 Output (.npz):
@@ -38,6 +38,8 @@ import tempfile
 import numpy as np
 import torch
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 
 from unet import CongestionUNet
@@ -100,12 +102,12 @@ def _extract_from_odb(args) -> tuple:
     tmp_irdrop = tempfile.mktemp(suffix="_irdrop_labels.npz")
     cont_feat_out = f"/work/{os.path.basename(tmp_feat)}"
     cont_irdrop_out = f"/work/{os.path.basename(tmp_irdrop)}"
-    feat_script = "/work/util/ml/congestion/data_collection/extract_features.py"
-    irdrop_script = "/work/util/ml/congestion/data_collection/extract_irdrop_labels.py"
+    feat_script = "/work/src/data_collection/extract_features.py"
+    irdrop_script = "/work/src/data_collection/extract_irdrop_labels.py"
 
     print(f"[predict] Extracting features from {args.odb} ...")
     cmd = [
-        "util/docker_shell",
+        os.path.join(paths.flow_dir(), "util", "docker_shell"),
         "openroad",
         "-python",
         feat_script,
@@ -116,13 +118,13 @@ def _extract_from_odb(args) -> tuple:
         "--grid",
         str(args.grid),
     ]
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL)
+    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
     if result.returncode != 0:
         raise RuntimeError("Feature extraction failed.")
 
     print(f"[predict] Running analyze_power_grid + PDN rasterization ...")
     cmd = [
-        "util/docker_shell",
+        os.path.join(paths.flow_dir(), "util", "docker_shell"),
         "openroad",
         "-python",
         irdrop_script,
@@ -141,12 +143,12 @@ def _extract_from_odb(args) -> tuple:
         cmd += ["--spef", args.spef]
     if args.liberty:
         cmd += ["--liberty", *args.liberty]
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL)
+    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
     if result.returncode != 0:
         raise RuntimeError("IR-drop label extraction failed.")
 
-    host_feat = os.path.basename(tmp_feat)
-    host_irdrop = os.path.basename(tmp_irdrop)
+    host_feat = os.path.join(paths.flow_dir(), os.path.basename(tmp_feat))
+    host_irdrop = os.path.join(paths.flow_dir(), os.path.basename(tmp_irdrop))
     if not os.path.exists(host_feat) or not os.path.exists(host_irdrop):
         raise RuntimeError("Expected output files not found after extraction.")
     return host_feat, host_irdrop

@@ -18,7 +18,7 @@ import numpy as np
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, ".."))
+sys.path.insert(0, os.path.join(_HERE, "..", "src"))
 
 import research  # noqa: E402
 import em_core  # noqa: E402
@@ -668,7 +668,7 @@ class ServeTests(Case):
         self.put(os.path.join(em, "compare_gcd_supply", "compare.json"), json.dumps({"reference": f"em/{KEY}"}))
         code, printed = self.run_cli("demo")
         self.assertEqual(code, 0, printed)
-        command = f"python3 util/ml/congestion/research.py serve --design {DESIGN}"
+        command = f"python3 src/research.py serve --design {DESIGN}"
         self.assertIn(f"If a link does not open, run `{command}` and use the address it prints.", printed)
         server = self.start()
         url = f"http://127.0.0.1:{server.server_address[1]}/demo/nangate45_gcd/index.html"
@@ -691,7 +691,7 @@ class ServeTests(Case):
     def test_serve_prints_the_page_address_and_builds_nothing(self):
         code, text = self.serve(["--port", "0"])
         self.assertEqual(code, 2)
-        self.assertIn("Run first: python3 util/ml/congestion/research.py demo --design nangate45/gcd", text)
+        self.assertIn("Run first: python3 src/research.py demo --design nangate45/gcd", text)
         self.assertEqual(os.listdir(self.experiments), [])
         self.put(os.path.join(self.experiments, "demo", "nangate45_gcd", "index.html"))
         code, text = self.serve(["--port", "0"])

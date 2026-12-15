@@ -8,16 +8,16 @@ global), so no external norm JSON is needed.
 Two usage modes:
 
   1. From pre-extracted feature file (no OpenROAD needed):
-       python3 util/ml/congestion/inference/predict_thermal.py \\
-           --features   util/ml/congestion/data/<label>_features.npz \\
-           --checkpoint util/ml/congestion/checkpoints/thermal_best.pt \\
+       python3 src/inference/predict_thermal.py \\
+           --features   workspace/data/<label>_features.npz \\
+           --checkpoint workspace/checkpoints/thermal_best.pt \\
            --out        predicted_thermal.npz
 
   2. From a placed ODB (requires openroad/orfs-ml:latest and extracts features
      automatically via docker_shell):
-       python3 util/ml/congestion/inference/predict_thermal.py \\
+       python3 src/inference/predict_thermal.py \\
            --odb        /work/results/<platform>/<design>/<tag>/3_place.odb \\
-           --checkpoint util/ml/congestion/checkpoints/thermal_best.pt \\
+           --checkpoint workspace/checkpoints/thermal_best.pt \\
            --out        predicted_thermal.npz
 
 Output (.npz):
@@ -36,6 +36,8 @@ import numpy as np
 import torch
 from scipy.ndimage import gaussian_filter
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "training"))
 
@@ -93,10 +95,10 @@ def _extract_features_from_odb(odb_path: str, grid: int) -> str:
     """Run extract_features.py inside docker_shell and return path to temp npz."""
     tmp = tempfile.mktemp(suffix="_features.npz")
     cont_out = f"/work/{os.path.basename(tmp)}"
-    feat_script = "/work/util/ml/congestion/data_collection/extract_features.py"
+    feat_script = "/work/src/data_collection/extract_features.py"
 
     cmd = [
-        "util/docker_shell",
+        os.path.join(paths.flow_dir(), "util", "docker_shell"),
         "openroad",
         "-python",
         feat_script,
@@ -108,14 +110,14 @@ def _extract_features_from_odb(odb_path: str, grid: int) -> str:
         str(grid),
     ]
     print(f"[predict] Extracting features from {odb_path} ...")
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL)
+    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
     if result.returncode != 0:
         raise RuntimeError(
             "Feature extraction failed. Make sure you have OR_IMAGE set or "
             "that the ODB path is accessible inside the container."
         )
     # docker_shell mounts flow/ as /work, so the file is at flow/<basename>
-    host_out = os.path.basename(tmp)
+    host_out = os.path.join(paths.flow_dir(), os.path.basename(tmp))
     if not os.path.exists(host_out):
         raise RuntimeError(f"Feature file not found at {host_out} after extraction.")
     return host_out
@@ -125,19 +127,20 @@ def _extract_power_from_odb(odb_path: str) -> str:
     """Run extract_power_estimate.py inside docker_shell and return path to temp npz."""
     name = os.path.basename(tempfile.mktemp(suffix="_power_estimate.npz"))
     cmd = [
-        "util/docker_shell",
+        os.path.join(paths.flow_dir(), "util", "docker_shell"),
         "openroad",
         "-python",
-        "/work/util/ml/congestion/data_collection/extract_power_estimate.py",
+        "/work/src/data_collection/extract_power_estimate.py",
         "--odb",
         odb_path,
         "--out",
         f"/work/{name}",
     ]
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL)
-    if result.returncode != 0 or not os.path.exists(name):
+    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
+    host = os.path.join(paths.flow_dir(), name)
+    if result.returncode != 0 or not os.path.exists(host):
         raise RuntimeError(f"Power estimate extraction from {odb_path} failed.")
-    return name
+    return host
 
 
 def load_features(features_path: str) -> torch.Tensor:

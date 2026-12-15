@@ -2,7 +2,7 @@
 Tests for the FNO production-readiness harness (`training/readiness_eval.py`).
 
 Run from the flow/ directory:
-  python3 util/ml/congestion/tests/test_readiness_eval.py -v
+  python3 tests/test_readiness_eval.py -v
 """
 
 import json
@@ -13,17 +13,19 @@ import tempfile
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_TRAINING = os.path.join(_HERE, "..", "training")
+_TRAINING = os.path.join(_HERE, "..", "src", "training")
 sys.path.insert(0, _TRAINING)
 sys.path.insert(0, _HERE)
 
+sys.path.insert(0, os.path.join(_HERE, "..", "src"))
+import paths  # noqa: E402
 from test_arch_sweep import _make_synthetic_dataset  # noqa: E402
 
 READINESS_EVAL_PATH = os.path.join(_TRAINING, "readiness_eval.py")
-FLOW_DIR = os.path.abspath(os.path.join(_HERE, "..", "..", "..", ".."))
+REPO_DIR = os.path.abspath(os.path.join(_HERE, ".."))
 
 
-def _run_cli(extra_args, cwd=FLOW_DIR):
+def _run_cli(extra_args, cwd=REPO_DIR):
     cmd = [sys.executable, READINESS_EVAL_PATH] + extra_args
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
 
@@ -115,7 +117,7 @@ class TestTrainCLI(unittest.TestCase):
 
     def test_refuses_arch_sweep_json(self):
         forbidden = os.path.join(
-            FLOW_DIR, "util", "ml", "congestion", "experiments", "arch_sweep.json"
+            paths.experiments_dir(), "arch_sweep.json"
         )
         result = _run_cli(
             [
@@ -131,7 +133,7 @@ class TestTrainCLI(unittest.TestCase):
 
     def test_refuses_irdrop_arch_sweep_json(self):
         forbidden = os.path.join(
-            FLOW_DIR, "util", "ml", "congestion", "experiments", "irdrop_arch_sweep.json"
+            paths.experiments_dir(), "irdrop_arch_sweep.json"
         )
         result = _run_cli(
             [

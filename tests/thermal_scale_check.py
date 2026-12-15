@@ -41,7 +41,7 @@ Dependency-light: numpy, scipy (bilinear zoom for cross-grid comparison),
 and the `hotspot` binary (no openroad/torch).
 
 Run inside Docker (requires openroad/orfs-ml:latest):
-  python3 util/ml/congestion/tests/thermal_scale_check.py \\
+  python3 tests/thermal_scale_check.py \\
       [--extents-um 9,25,51,255,510,1021] [--grid 32] [--power-density 10.0]
 """
 

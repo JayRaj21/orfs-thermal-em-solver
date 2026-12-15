@@ -4,13 +4,13 @@
 #
 # A parameterised copy of data_collection/extract_thermal_batch.sh: same
 # skip / timeout / </dev/null contract, but outputs go to the gitignored
-# experiments/thermal_loop/data/ instead of util/ml/congestion/data/. Variant
+# experiments/thermal_loop/data/ instead of workspace/data/. Variant
 # files must never be written to data/: ThermalDataset globs that directory
 # and laplacian_sweep assumes a `_base` suffix, so they would silently
 # pollute training and break every existing LODO result.
 #
 # Usage (from flow/):
-#   OR_IMAGE=openroad/orfs-ml:latest bash util/ml/congestion/loop/extract_variant_labels.sh \
+#   OR_IMAGE=openroad/orfs-ml:latest bash archive/loop/extract_variant_labels.sh \
 #       --design sky130hd/riscv32i [--tags dn_005,dn_015,...] [--timeout 3600]
 #
 # --tags     comma-separated variant tags (default: every dn_* dir of the
@@ -24,7 +24,7 @@
 # is deleted and counted as failed, so it is re-extracted on the next run.
 
 set -euo pipefail
-cd "$(dirname "$0")/../../../.."   # → flow/
+cd "${ORFS_FLOW_DIR:?set ORFS_FLOW_DIR to the ORFS flow/ folder}"   # -> flow/ (docker_shell mounts it at /work)
 
 TIMEOUT_S=3600
 DESIGN=""
@@ -43,15 +43,15 @@ if [ -z "$DESIGN" ]; then
     exit 1
 fi
 
-OUT_REL="util/ml/congestion/experiments/thermal_loop/data"
+OUT_REL="workspace/experiments/thermal_loop/data"
 DATA_DIR="/work/${OUT_REL}"
-FEAT_SCRIPT="/work/util/ml/congestion/data_collection/extract_features.py"
-THERM_SCRIPT="/work/util/ml/congestion/data_collection/extract_thermal_labels.py"
-QOR_SCRIPT="/work/util/ml/congestion/loop/placement_qor.py"
-METRICS_SCRIPT="util/ml/congestion/loop/thermal_metrics.py"
+FEAT_SCRIPT="/work/src/data_collection/extract_features.py"
+THERM_SCRIPT="/work/src/data_collection/extract_thermal_labels.py"
+QOR_SCRIPT="/work/archive/loop/placement_qor.py"
+METRICS_SCRIPT="src/loop/thermal_metrics.py"
 
-if [ "$(realpath -m "$OUT_REL")" = "$(realpath -m util/ml/congestion/data)" ]; then
-    echo "Refusing to write variant files to util/ml/congestion/data (ThermalDataset globs it)" >&2
+if [ "$(realpath -m "$OUT_REL")" = "$(realpath -m workspace/data)" ]; then
+    echo "Refusing to write variant files to workspace/data (ThermalDataset globs it)" >&2
     exit 1
 fi
 

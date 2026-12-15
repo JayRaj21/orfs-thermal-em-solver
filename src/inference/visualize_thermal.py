@@ -7,9 +7,9 @@ highest value. The model does not predict degrees. Scores include any designs
 the model was trained on.
 
 Usage (from flow/):
-  python3 util/ml/congestion/inference/visualize_thermal.py \\
-      --data-dir   util/ml/congestion/data \\
-      --checkpoint util/ml/congestion/checkpoints/thermal_best.pt \\
+  python3 src/inference/visualize_thermal.py \\
+      --data-dir   workspace/data \\
+      --checkpoint workspace/checkpoints/thermal_best.pt \\
       --out        thermal_report.html
 
 Open the output file in any browser — no server needed.
@@ -31,6 +31,8 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 import torch
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 from thermal_arch import ARCH_CHOICES, load_thermal_model, thermal_heatmap
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "training"))
@@ -41,9 +43,9 @@ def _parse_args():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--data-dir", default="util/ml/congestion/data")
+    ap.add_argument("--data-dir", default=paths.data_dir())
     ap.add_argument(
-        "--checkpoint", default="util/ml/congestion/checkpoints/thermal_best.pt"
+        "--checkpoint", default=os.path.join(paths.checkpoints_dir(), "thermal_best.pt")
     )
     ap.add_argument("--out", default="thermal_report.html")
     ap.add_argument(

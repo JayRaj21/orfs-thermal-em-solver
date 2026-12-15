@@ -1,11 +1,11 @@
 """
 One entry script for the thermal, IR-drop and electromigration results of one design.
 
-It only reads data that already exists and calls the existing tools. From flow/:
-  python3 util/ml/congestion/research.py list
-  python3 util/ml/congestion/research.py thermal|irdrop|em --design nangate45/gcd
-  python3 util/ml/congestion/research.py demo --design nangate45/gcd
-  python3 util/ml/congestion/research.py serve --design nangate45/gcd
+It only reads data that already exists and calls the existing tools. From the repository root:
+  python3 src/research.py list
+  python3 src/research.py thermal|irdrop|em --design nangate45/gcd
+  python3 src/research.py demo --design nangate45/gcd
+  python3 src/research.py serve --design nangate45/gcd
 
 demo writes <experiments>/demo/<platform>_<design>/index.html. The other subcommands write nothing.
 serve shows the experiments folder to this machine only, for browsers that cannot open the page's links from disk.
@@ -33,15 +33,15 @@ import numpy as np
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
-for _sub in ("models", "training", "inference", "reliability"):
+for _sub in ("models", "training", "inference", "reliability", "."):
     sys.path.insert(0, os.path.join(_HERE, _sub))
 
 import em_core  # noqa: E402
 import em_overview  # noqa: E402
 import em_ranking  # noqa: E402
 import extract_em_segments  # noqa: E402
+import paths as workspace_paths  # noqa: E402
 
-DEFAULT_BASE = "util/ml/congestion"
 MARKER = ".research_demo"
 DOCKER_QUERY_TIMEOUT_S = 30
 INFERENCE_TIMEOUT_S = 300
@@ -135,7 +135,7 @@ def prepare_out_dir(out_dir: str) -> None:
 def run_tool(command: list, timeout: int):
     """None on success, else the last line the tool printed."""
     # A session of its own: grandchildren hold the output pipes, so they have to be killed along with the child.
-    proc = subprocess.Popen(command, cwd=em_core.FLOW_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             stdin=subprocess.DEVNULL, start_new_session=True,
                             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     try:
@@ -212,7 +212,7 @@ def em_section(args, platform: str, design: str, out_dir: str | None = None) -> 
         section.update(status="partial", reason="the currents were extracted but not ranked yet")
         section["headline"] = "The currents were extracted but not ranked yet, so there is no finding here."
         section["limits"].insert(
-            0, f"To rank them, run from flow/: python3 util/ml/congestion/reliability/em_ranking.py --dir {folder}")
+            0, f"To rank them, run: python3 src/reliability/em_ranking.py --dir {folder}")
         return section
     try:
         fill_em(section, args, platform, design, folder, path, out_dir)
@@ -901,7 +901,7 @@ summary{cursor:pointer;font-weight:700}.sources{font-size:.8rem;overflow-wrap:an
 
 
 def serve_command(platform: str, design: str) -> str:
-    return f"python3 util/ml/congestion/research.py serve --design {platform}/{design}"
+    return f"python3 src/research.py serve --design {platform}/{design}"
 
 
 def link_hint(command: str) -> str:
@@ -978,6 +978,14 @@ def build_page(platform: str, design: str, sections: list) -> str:
     ])
 
 
+def hide_roots(page: str) -> str:
+    """The page names the workspace and flow folders by role, so it does not carry where they are on this machine."""
+    for root, name in ((workspace_paths.workspace(), "workspace"), (workspace_paths.flow_dir(required=False), "flow")):
+        if root:
+            page = page.replace(root, name)
+    return page
+
+
 def served_file(root: str, url_path: str):
     """The file under root that a request path names, or None when it names nothing inside root."""
     relative = urllib.parse.unquote(urllib.parse.urlsplit(url_path).path).lstrip("/")
@@ -1027,12 +1035,12 @@ def run_serve(args) -> int:
         pages = [os.path.join(args.experiments_dir, "demo", f"{platform}_{design}", "index.html")]
         if not os.path.isfile(pages[0]):
             print(f"No demo page at {pages[0]}. Run first: "
-                  f"python3 util/ml/congestion/research.py demo --design {args.design}")
+                  f"python3 src/research.py demo --design {args.design}")
             return 2
     else:
         pages = sorted(glob.glob(os.path.join(args.experiments_dir, "demo", "*", "index.html")))
         if not pages:
-            print("No demo page yet. Run first: python3 util/ml/congestion/research.py demo --design platform/design")
+            print("No demo page yet. Run first: python3 src/research.py demo --design platform/design")
             return 2
     with open_server(args.experiments_dir, args.port) as server:
         for page in pages:
@@ -1055,7 +1063,7 @@ def run_demo(args, platform: str, design: str) -> int:
     prepare_out_dir(out_dir)
     page = os.path.join(out_dir, "index.html")
     with open(page, "w") as f:
-        f.write(build_page(platform, design, sections))
+        f.write(hide_roots(build_page(platform, design, sections)))
     for s in sections:
         print(f"{s['title']}: {s['status']}" + (f" ({s['reason']})" if s["reason"] else ""))
     print(f"Page -> {page}")
@@ -1079,12 +1087,14 @@ def run_list(args) -> int:
     header = ["platform/design", "features", "thermal label", "power estimate", "IR-drop label", "EM ranking",
               "routed 6_final.odb"]
     rows = []
+    flow = workspace_paths.flow_dir(required=False)
+    results_dir = args.results_dir or os.path.join(flow or os.devnull, "results")
     for key in sorted(keys):
         platform, _, design = key.removesuffix("_base").partition("_")
         paths = [data_file(args, key, kind)
                  for kind in ("features", "thermal_labels", "power_estimate", "irdrop_labels")]
         paths.append(os.path.join(args.experiments_dir, "em", key, "ranking.json"))
-        paths.append(os.path.join(args.results_dir, platform, design, "base", "6_final.odb"))
+        paths.append(os.path.join(results_dir, platform, design, "base", "6_final.odb"))
         rows.append([f"{platform}/{design}", *("yes" if os.path.isfile(p) else "-" for p in paths)])
     widths = [max(len(r[i]) for r in [header, *rows]) for i in range(len(header))]
     for row in [header, *rows]:
@@ -1102,10 +1112,10 @@ def run_list(args) -> int:
 
 def parse_args(argv=None):
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--data-dir", default=f"{DEFAULT_BASE}/data")
-    common.add_argument("--experiments-dir", default=f"{DEFAULT_BASE}/experiments")
-    common.add_argument("--checkpoints-dir", default=f"{DEFAULT_BASE}/checkpoints")
-    common.add_argument("--results-dir", default="results")
+    common.add_argument("--data-dir", default=workspace_paths.data_dir())
+    common.add_argument("--experiments-dir", default=workspace_paths.experiments_dir())
+    common.add_argument("--checkpoints-dir", default=workspace_paths.checkpoints_dir())
+    common.add_argument("--results-dir", default=None, help="default: results/ in the ORFS flow folder")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("list", parents=[common], help="what is available for each design")

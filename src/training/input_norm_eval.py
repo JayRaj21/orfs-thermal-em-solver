@@ -25,7 +25,7 @@ Stages (see DESIGN_RUNS.md "Input-normalisation experiment, pre-registration"):
   analyze  N1-N4, summary.md and an HTML report.
 
 Usage (from flow/):
-  python3 util/ml/congestion/training/input_norm_eval.py --stage train \\
+  python3 src/training/input_norm_eval.py --stage train \\
       --variants V1,V2 --tracks thermal,irdrop --seeds 0-4 --budget-min 25
 """
 
@@ -43,6 +43,8 @@ from scipy.ndimage import gaussian_filter
 from torch.utils.data import Dataset
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.join(_HERE, "..", "models"))
 sys.path.insert(0, os.path.join(_HERE, "..", "loop"))
@@ -51,10 +53,10 @@ import symmetric_eval as se  # noqa: E402
 from arch_sweep import _make_family_folds  # noqa: E402
 from laplacian_sweep import TRACKS  # noqa: E402
 
-_CONGESTION = os.path.abspath(os.path.join(_HERE, ".."))
-DEFAULT_OUT = os.path.join(_CONGESTION, "experiments", "input_norm_eval.json")
-DEFAULT_SUMMARY = os.path.join(_CONGESTION, "experiments", "input_norm_eval_summary.md")
-DEFAULT_HTML = os.path.join(_CONGESTION, "experiments", "input_norm_eval_report.html")
+_WORKSPACE = paths.workspace()
+DEFAULT_OUT = os.path.join(_WORKSPACE, "experiments", "input_norm_eval.json")
+DEFAULT_SUMMARY = os.path.join(_WORKSPACE, "experiments", "input_norm_eval_summary.md")
+DEFAULT_HTML = os.path.join(_WORKSPACE, "experiments", "input_norm_eval_report.html")
 SYMMETRIC = se.DEFAULT_OUT
 
 VARIANTS = ("V0", "V1", "V2")

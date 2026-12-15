@@ -1,7 +1,7 @@
 """
 Self-test for the Stage B gate tooling (plain Python, no pytest).
 
-Run from flow/:  python3 util/ml/congestion/loop/test_gate.py [--keep]
+Run from flow/:  python3 archive/loop/test_gate.py [--keep]
 
 Constructed cases feed gate_rank's pure scoring functions directly. The
 end-to-end cases build synthetic variant files, train tiny 2-epoch
@@ -36,6 +36,8 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+for _sub in ("loop", "models", "inference", "training"):
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "src", _sub))
 
 import gate_rank as gr  # noqa: E402
 import train_lodo  # noqa: E402

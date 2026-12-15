@@ -7,8 +7,8 @@ gets that step while another does. Designs are grouped by how the new model
 used them, read from its sidecar; only the "never used" group is a test.
 
 Usage (from flow/):
-  python3 util/ml/congestion/inference/compare_thermal_report.py \\
-      --out util/ml/congestion/experiments/thermal_compare_report.html
+  python3 src/inference/compare_thermal_report.py \\
+      --out workspace/experiments/thermal_compare_report.html
 """
 
 import argparse
@@ -28,6 +28,8 @@ import torch
 from scipy.ndimage import gaussian_filter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(_HERE, "..", "models"))
 sys.path.insert(0, os.path.join(_HERE, "..", "training"))
 
@@ -204,10 +206,10 @@ def build_html(designs: list, blur_width: float, as_produced: dict) -> str:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data-dir", default="util/ml/congestion/data")
-    ap.add_argument("--old", default="util/ml/congestion/checkpoints/thermal_best.pt")
-    ap.add_argument("--new", default="util/ml/congestion/checkpoints/power/thermal_best.pt")
-    ap.add_argument("--out", default="util/ml/congestion/experiments/thermal_compare_report.html")
+    ap.add_argument("--data-dir", default=paths.data_dir())
+    ap.add_argument("--old", default=os.path.join(paths.checkpoints_dir(), "thermal_best.pt"))
+    ap.add_argument("--new", default=os.path.join(paths.checkpoints_dir(), "power", "thermal_best.pt"))
+    ap.add_argument("--out", default=os.path.join(paths.experiments_dir(), "thermal_compare_report.html"))
     args = ap.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 

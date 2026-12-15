@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # End-to-end demo of the thermal-prediction track: test, train, visualise, predict.
 #
-# Usage (from anywhere; the script moves itself to flow/):
-#   bash util/ml/congestion/run_thermal_demo.sh [OPTIONS]
+# Usage (from anywhere; the script moves itself to the repository root):
+#   bash src/run_thermal_demo.sh [OPTIONS]
 #
 # Options:
 #   --epochs N     Training epochs (default: 100)
 #   --arch NAME    Thermal model architecture: unet or fno (default: unet)
 #   --extract      If no thermal labels exist yet, run the Docker extraction
-#                  first (needs routed designs under results/ and the
+#                  first (needs ORFS_FLOW_DIR set to a flow/ folder with routed designs and the
 #                  openroad/orfs-ml:latest image; this is the slow step)
 #   --no-open      Do not try to open the HTML report in a browser
 #   -h, --help     Show this help
@@ -21,10 +21,10 @@
 #      ground-truth thermal maps for every design
 #   5. Runs single-design inference on the first design as a usage example
 #
-# Everything it writes (checkpoints/, experiments/, data/*.npz) is gitignored.
+# Everything it writes (workspace/checkpoints, experiments and data) is gitignored.
 
 set -euo pipefail
-cd "$(dirname "$0")/../../.."   # always run from flow/
+cd "$(dirname "$0")/.."   # always run from the repository root
 
 EPOCHS=100
 ARCH=unet
@@ -47,10 +47,11 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-ML_DIR="util/ml/congestion"
-DATA_DIR="$ML_DIR/data"
-CKPT_DIR="$ML_DIR/checkpoints"
-OUT_DIR="$ML_DIR/experiments"
+ML_DIR="src"
+WORKSPACE="${ORFS_ML_WORKSPACE:-workspace}"
+DATA_DIR="$WORKSPACE/data"
+CKPT_DIR="$WORKSPACE/checkpoints"
+OUT_DIR="$WORKSPACE/experiments"
 REPORT="$OUT_DIR/thermal_report.html"
 
 # Number of designs that have both features and thermal labels.
@@ -70,7 +71,7 @@ echo "============================================================"
 echo ""
 echo "[1/5] Running model smoke tests..."
 TEST_LOG=$(mktemp)
-if python3 "$ML_DIR/tests/test_models.py" -v >"$TEST_LOG" 2>&1; then
+if python3 tests/test_models.py -v >"$TEST_LOG" 2>&1; then
     grep -E "^Ran " "$TEST_LOG" | sed 's/^/      /'
     echo "      All tests passed."
 else

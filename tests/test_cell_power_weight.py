@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "data_collection"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "data_collection"))
 
 import extract_thermal_labels as thermal  # noqa: E402
 
@@ -19,7 +19,8 @@ _stub.Design = _stub.Tech = None
 with mock.patch.dict(sys.modules, {"openroad": _stub}):
     irdrop = importlib.import_module("extract_irdrop_labels")
 
-PLATFORMS = Path(_HERE).parents[3] / "platforms"
+_FLOW = os.environ.get("ORFS_FLOW_DIR")
+PLATFORMS = Path(_FLOW) / "platforms" if _FLOW else None
 TYPICAL_LIBS = {
     "asap7": "lib/NLDM/asap7sc7p5t_*_TT_*.lib*",
     "nangate45": "lib/NangateOpenCellLibrary_typical.lib",
@@ -62,6 +63,7 @@ def liberty_cells(path: Path):
         yield name, bool(_STORAGE.search(body)), bool(_CLOCK_GATE.search(body))
 
 
+@unittest.skipUnless(PLATFORMS and PLATFORMS.is_dir(), "set ORFS_FLOW_DIR to an ORFS flow/ folder with platforms/")
 class TestCellPowerWeight(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

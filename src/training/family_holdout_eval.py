@@ -4,9 +4,9 @@ train_thermal.py trains it. Design and decision rule: DESIGN_RUNS.md,
 "Leave-one-circuit-family-out test ... pre-registration".
 
 Usage (from flow/), in order:
-  python3 util/ml/congestion/training/family_holdout_eval.py --stage gate
-  python3 util/ml/congestion/training/family_holdout_eval.py --stage train
-  python3 util/ml/congestion/training/family_holdout_eval.py --stage analyze
+  python3 src/training/family_holdout_eval.py --stage gate
+  python3 src/training/family_holdout_eval.py --stage train
+  python3 src/training/family_holdout_eval.py --stage analyze
 """
 
 import argparse
@@ -22,6 +22,8 @@ from scipy.ndimage import gaussian_filter
 from torch.utils.data import DataLoader, Subset
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.join(_HERE, "..", "models"))
 sys.path.insert(0, os.path.join(_HERE, "..", "loop"))
@@ -33,13 +35,13 @@ from thermal_dataset import split_thermal_dataset  # noqa: E402
 from thermal_inputs import PowerThermalDataset, in_channels, load_power_estimate, power_path  # noqa: E402
 from train_thermal import fit  # noqa: E402
 
-_CONGESTION = os.path.abspath(os.path.join(_HERE, ".."))
-DATA_DIR = os.path.join(_CONGESTION, "data")
-_EXP = os.path.join(_CONGESTION, "experiments")
+_WORKSPACE = paths.workspace()
+DATA_DIR = os.path.join(_WORKSPACE, "data")
+_EXP = os.path.join(_WORKSPACE, "experiments")
 OUT = os.path.join(_EXP, "family_holdout.json")
 SUMMARY = os.path.join(_EXP, "family_holdout_summary.md")
 REPORT = os.path.join(_EXP, "family_holdout_report.html")
-SHIPPED = os.path.join(_CONGESTION, "checkpoints", "power", "thermal_best.pt")
+SHIPPED = os.path.join(_WORKSPACE, "checkpoints", "power", "thermal_best.pt")
 READINESS = os.path.join(_EXP, "readiness_sweep.json")
 
 SEEDS = (0, 1, 2, 3, 4)

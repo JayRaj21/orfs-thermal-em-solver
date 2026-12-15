@@ -12,7 +12,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 _HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_HERE, "..", "reliability"))
+sys.path.insert(0, os.path.join(_HERE, "..", "src", "reliability"))
 
 import em_advise  # noqa: E402
 import em_core  # noqa: E402
@@ -261,7 +261,7 @@ class TestCommands(Case):
                 targets.append(("extract", re.search(r"--tag (\S+)", command).group(1)))
             else:
                 self.assertIn("em_ranking.py", command)
-                self.assertIn("--labels util/ml/congestion/data/sky130hd_toy_base_thermal_labels.npz", command)
+                self.assertIn("--labels workspace/data/sky130hd_toy_base_thermal_labels.npz", command)
                 folder = os.path.basename(re.search(r"--dir (\S+)", command).group(1))
                 targets.append(("ranking", folder.removeprefix("sky130hd_toy_")))
         self.assertEqual(sorted(targets), sorted((tool, v) for tool in ("make", "extract", "ranking") for v in ("em_<name>", "em_ref")))
@@ -281,7 +281,7 @@ class TestBaselineSource(Case):
         page, items, data = self.logs("DESIGN toy ;\n")
         self.assertEqual(data["baseline_design_match"]["state"], "matches")
         self.assertIn("byte-identical (MD5)", page)
-        self.assertIn(f"Logs and reports were read from {os.path.realpath(self.flow)}", page)
+        self.assertIn(f"Logs and reports were read from the flow folder {os.path.basename(os.path.realpath(self.flow))}", page)
         self.assertIn("Setup timing is ALREADY FAILING: worst slack -0.169 ns, total negative slack -1.29 ns, violations 21.", page)
         self.assertIn("no worse than the figures shown", page)
         self.assertEqual(items["Total power (W)"]["value"], 0.5)
@@ -320,6 +320,7 @@ class TestRefusals(Case):
         with self.assertRaisesRegex(SystemExit, "geometry.json"):
             self.run_main()
 
+    @unittest.skipUnless(em_core.FLOW_DIR, "set ORFS_FLOW_DIR to an ORFS flow/ folder")
     def test_output_under_results_is_refused(self):
         out = os.path.join(REAL_FLOW, "results", "advise_guard_test.html")
         with self.assertRaisesRegex(SystemExit, "never writes"):

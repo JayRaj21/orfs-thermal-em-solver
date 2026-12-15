@@ -8,8 +8,8 @@ the list of worst wires and vias survives the change. Two or more comparable --s
 scan table; when their --bump-interval values differ (or only some have one) the table is left out with a note. Runs that are not comparable are listed with the reason. The summary table covers every run.
 
 From flow/, after em_ranking.py has been run on every directory:
-  python3 util/ml/congestion/reliability/em_compare.py --dirs util/ml/congestion/experiments/em/nangate45_gcd_base \\
-      util/ml/congestion/experiments/em/nangate45_gcd_base_act0.5 --out util/ml/congestion/experiments/em/compare_gcd
+  python3 src/reliability/em_compare.py --dirs workspace/experiments/em/nangate45_gcd_base \\
+      workspace/experiments/em/nangate45_gcd_base_act0.5 --out workspace/experiments/em/compare_gcd
 
 Writes compare.json and compare.html into --out. Not a lifetime or signoff result.
 """

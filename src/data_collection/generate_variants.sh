@@ -6,12 +6,12 @@
 # minimum needed for thermal label extraction.  Full routing is not needed.
 #
 # Usage (from flow/):
-#   bash util/ml/congestion/data_collection/generate_variants.sh [--dry-run]
+#   bash src/data_collection/generate_variants.sh [--dry-run]
 #
 # --dry-run  Print the make commands without executing them.
 #
 # After this script completes, re-run the batch thermal extractor:
-#   bash util/ml/congestion/data_collection/extract_thermal_batch.sh
+#   bash src/data_collection/extract_thermal_batch.sh
 #
 # Target designs (chosen for real ΔT and structural diversity):
 #   nangate45: ibex, jpeg, swerv, ariane133, riscv32i (sky130hd)
@@ -21,7 +21,7 @@
 #   Option 3 — CORE_ASPECT_RATIO: 0.5 (wide), 1.5 (tall), 2.0 (very tall)
 
 set -euo pipefail
-cd "$(dirname "$0")/../../../.."   # → flow/
+cd "${ORFS_FLOW_DIR:?set ORFS_FLOW_DIR to the ORFS flow/ folder}"   # -> flow/ (docker_shell mounts it at /work)
 
 DRY_RUN=0
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
@@ -110,5 +110,5 @@ done
 echo ""
 echo "========================================================"
 echo " Done. Next step:"
-echo "   bash util/ml/congestion/data_collection/extract_thermal_batch.sh"
+echo "   bash src/data_collection/extract_thermal_batch.sh"
 echo "========================================================"

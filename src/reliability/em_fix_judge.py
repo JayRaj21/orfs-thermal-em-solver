@@ -4,12 +4,12 @@ before either was run: nothing may be worse than the reference, at the stored pr
 without a value is unverified, never passed.
 
 From flow/:
-  python3 util/ml/congestion/reliability/em_fix_judge.py check-grid --tag em_ref      (needs Docker; results/ read-only)
-  python3 util/ml/congestion/reliability/em_fix_judge.py judge --ref em_ref --cand em_wide302 \
+  python3 src/reliability/em_fix_judge.py check-grid --tag em_ref      (needs Docker; results/ read-only)
+  python3 src/reliability/em_fix_judge.py judge --ref em_ref --cand em_wide302 \
       --base-flow-dir <checkout that built the existing design>/flow
 
 check-grid writes grid_check.log and grid_check.json (and PDNSim's error files) under
-util/ml/congestion/experiments/em_fix/<platform>_<design>/<tag>/. judge reads the flow's logs, reports and results, the EM
+workspace/experiments/em_fix/<platform>_<design>/<tag>/. judge reads the flow's logs, reports and results, the EM
 run folders, grid_check.json and the make exit codes (<tag>.make_exit, <tag>.drc_exit), and writes an HTML page and a JSON
 file of the same name.
 """
@@ -148,7 +148,7 @@ def parse_grid_log(output: str, returncode: int, error_text, net: str) -> dict:
 def check_grid(design: str, tag: str, out_dir: str) -> dict:
     platform, name = design.split("/")
     em_core.refuse_protected(out_dir, "--out-dir")
-    results = os.path.join(em_core.FLOW_DIR, "results", platform, name, tag)
+    results = os.path.join(em_core.require_flow_dir(), "results", platform, name, tag)
     if not os.path.isfile(os.path.join(results, "6_final.odb")):
         raise SystemExit(f"No routed design at {results}")
     os.makedirs(out_dir, exist_ok=True)
@@ -467,25 +467,25 @@ def main(argv=None):
     trial = sub.add_parser("judge", help="compare a changed run with the unchanged reference")
     trial.add_argument("--ref", required=True)
     trial.add_argument("--cand", required=True)
-    trial.add_argument("--base-flow-dir", default=em_core.FLOW_DIR, help="flow/ folder holding the existing build's logs")
+    trial.add_argument("--base-flow-dir", default=None, help="flow/ folder holding the existing build's logs (default ORFS_FLOW_DIR)")
     trial.add_argument("--out", default=None, help="output HTML file; the JSON file gets the same name")
     args = ap.parse_args(argv)
     if args.command == "check-grid":
         if len(args.design.split("/")) != 2:
             raise SystemExit(f"--design must be platform/design (got {args.design!r})")
-        out_dir = args.out_dir or os.path.join(run_paths(em_core.FLOW_DIR, em_core.CONGESTION_DIR, args.design, args.tag)["fix"],
+        out_dir = args.out_dir or os.path.join(run_paths(em_core.require_flow_dir(), em_core.CONGESTION_DIR, args.design, args.tag)["fix"],
                                                args.tag)
         found = check_grid(args.design, args.tag, out_dir)
         states = ", ".join(f"{net} {r['state']}" for net, r in found.items())
         print(f"[em] {states} -> {out_dir}")
         return
-    out = args.out or os.path.join(run_paths(em_core.FLOW_DIR, em_core.CONGESTION_DIR, DESIGN, args.cand)["fix"], "judge.html")
+    out = args.out or os.path.join(run_paths(em_core.require_flow_dir(), em_core.CONGESTION_DIR, DESIGN, args.cand)["fix"], "judge.html")
     if not out.endswith(".html"):
         raise SystemExit(f"--out must be an .html file (got {out})")
     json_out = out[:-len(".html")] + ".json"
     for path in (out, json_out):
         em_core.refuse_protected(path, "--out")
-    result = judge(args.ref, args.cand, em_core.FLOW_DIR, em_core.CONGESTION_DIR, args.base_flow_dir)
+    result = judge(args.ref, args.cand, em_core.require_flow_dir(), em_core.CONGESTION_DIR, args.base_flow_dir or em_core.FLOW_DIR)
     page = build_html(result)
     data = json.dumps(result, indent=1, allow_nan=False)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)

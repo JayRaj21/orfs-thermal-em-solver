@@ -31,8 +31,8 @@ written by this script and is not proof against a deliberate forger.
 arguments would train (the reuse rule) and 3 otherwise.
 
 Usage (from flow/):
-  python3 util/ml/congestion/loop/train_lodo.py --data-dir util/ml/congestion/data \\
-      --holdout-design riscv32i --out util/ml/congestion/checkpoints/thermal_lodo_riscv32i.pt \\
+  python3 src/loop/train_lodo.py --data-dir workspace/data \\
+      --holdout-design riscv32i --out workspace/checkpoints/thermal_lodo_riscv32i.pt \\
       --epochs 200 --seed 0 [--batch-size 4] [--laplacian-weight 0]
 """
 
@@ -50,6 +50,8 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, Subset
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import paths  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "..", "models"))
 sys.path.insert(0, os.path.join(HERE, "..", "training"))
 
@@ -60,7 +62,7 @@ from unet import CongestionUNet  # noqa: E402
 
 N_VAL = 3
 FORBIDDEN_OUT_NAME = "thermal_best.pt"
-FORBIDDEN_DIR = os.path.realpath(os.path.join(HERE, "..", "experiments", "thermal_loop"))
+FORBIDDEN_DIR = os.path.realpath(os.path.join(paths.experiments_dir(), "thermal_loop"))
 
 
 class LeakError(RuntimeError):
@@ -274,7 +276,7 @@ def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--data-dir", default="util/ml/congestion/data")
+    ap.add_argument("--data-dir", default=paths.data_dir())
     ap.add_argument("--holdout-design", required=True, help="design family, e.g. riscv32i, aes, ibex")
     ap.add_argument("--out", required=True)
     ap.add_argument("--epochs", type=int, default=200)
