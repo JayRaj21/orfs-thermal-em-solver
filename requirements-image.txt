@@ -1,6 +1,8 @@
-# PLACEHOLDER. Not a pin list.
-# docker/Dockerfile installs numpy, scipy, scikit-learn, xgboost, torch and
-# torch-geometric without versions on top of openroad/orfs:latest, so the
-# versions in a built image depend on when it was built. They have not been
-# recorded yet; the next step records them from a built image and replaces this
-# file. Nothing in the repository reads this file.
+# Versions found in the image used for the stored results (openroad/orfs-ml:latest,
+# Python 3.10). Image tag only: the build is not reproduced. matplotlib is not in the image.
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+xgboost==3.2.0
+torch==2.13.0
+torch-geometric==2.8.0.post1

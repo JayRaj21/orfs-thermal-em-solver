@@ -1,17 +1,31 @@
 # Custom ORFS image with ML dependencies (HotSpot thermal solver + Python packages).
 #
-# Build:
-#   docker build -t openroad/orfs-ml:latest docker/
+# UNTESTED: this Dockerfile was changed (digest pin, pinned package versions) after the
+# image openroad/orfs-ml:latest was built, and it has not been built since. The stored
+# results were made with the existing image, whose facts are recorded below.
 #
-# Use (instead of plain docker_shell):
-#   OR_IMAGE=openroad/orfs-ml:latest util/docker_shell <cmd>   (from the ORFS flow/ folder)
+# Build, from the repository root (the build context must hold requirements-image.txt;
+# .dockerignore keeps everything else out of it):
+#   docker build -f docker/Dockerfile -t openroad/orfs-ml:latest .
+#
+# The tools in this repository call `docker run` on the image themselves (set OR_IMAGE
+# to use another tag); there is no need to go through the ORFS util/docker_shell.
 #
 # The base image already contains OpenROAD, Yosys, KLayout, and all ORFS tooling.
 # This layer adds:
-#   - HotSpot v7.0  (compact thermal solver, RC circuit model)
-#   - Python packages needed by the ML pipeline
+#   - HotSpot (compact thermal solver, RC circuit model), built from the HEAD of its
+#     repository at build time; the image used here has no recorded commit
+#   - Python packages needed by the ML pipeline (versions in requirements-image.txt)
+#
+# Facts of the image used for the stored results (read from the local image):
+#   image id    sha256:00d230bf111c2c241b925cf599999815e5b9297518e9d24be075294d3c321c9f
+#   created     2026-08-10, on top of the base below plus the three layers here
+#   base        openroad/orfs:latest, created 2026-05-29
+#   hotspot     /usr/local/bin/hotspot, sha256 5ed0bb52b9d1af9a9858e188bb44bcf9f1927bf1878496ef82f268c4c13b4375
+#               (the source tree was deleted in the build, so its commit is unknown;
+#               the clone below is therefore NOT pinned)
 
-FROM openroad/orfs:latest
+FROM openroad/orfs@sha256:6431578e08ab2e80da445a16236f4301f9977d611153697be3432d923e12e85b
 
 USER root
 
@@ -25,10 +39,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libblas-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# ── HotSpot v7.0 ──────────────────────────────────────────────────────────
+# ── HotSpot ──────────────────────────────────────────────────────────
 # Clone, build, and install to /usr/local/bin so it's on PATH everywhere.
 # --depth 1 fetches only the latest commit — faster, no history needed.
 # We remove the source tree after installing to keep the image small.
+# Not pinned: the commit of the stored image's HotSpot is unknown (see the header).
 RUN git clone --depth 1 https://github.com/uvahotspot/HotSpot.git /tmp/hotspot \
     && cd /tmp/hotspot \
     && make \
@@ -36,14 +51,10 @@ RUN git clone --depth 1 https://github.com/uvahotspot/HotSpot.git /tmp/hotspot \
     && rm -rf /tmp/hotspot
 
 # ── Python ML packages ─────────────────────────────────────────────────────
-# These are needed by training/inference scripts inside the container.
-# torch-geometric and its deps (torch-scatter etc.) are installed separately
-# because they require matching the PyTorch version already in the base image.
-RUN pip3 install --no-cache-dir \
-        numpy \
-        scipy \
-        scikit-learn \
-        xgboost \
-        torch \
-        torch-geometric
+# The extraction scripts that run inside the container need numpy and scipy; the rest
+# match what the stored image holds. torch-geometric is installed as plain
+# torch-geometric (no torch-scatter or other extensions).
+COPY requirements-image.txt /tmp/requirements-image.txt
+RUN pip3 install --no-cache-dir -r /tmp/requirements-image.txt \
+    && rm /tmp/requirements-image.txt
 
