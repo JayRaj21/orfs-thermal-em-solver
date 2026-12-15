@@ -26,9 +26,11 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import container  # noqa: E402
 import em_core  # noqa: E402
 from em_overview import STYLE, esc  # noqa: E402
-from extract_em_segments import _OPENROAD, IMAGE  # noqa: E402
+from extract_em_segments import _OPENROAD  # noqa: E402
 
 DESIGN = "sky130hd/aes"
 BASE_VARIANT = "base"
@@ -160,18 +162,13 @@ def check_grid(design: str, tag: str, out_dir: str) -> dict:
     for net in NETS:
         with open(os.path.join(out_dir, f"{net}_grid.tcl"), "w") as f:
             f.write(f"read_db /design/6_final.odb\ncheck_power_grid -net {net} -error_file /out/{net}_grid.rpt\nexit\n")
-        container = f"em_grid_check_{os.getpid()}_{net}"
-        cmd = [
-            "docker", "run", "--rm", "--pull", "never", "--name", container, "--user", f"{os.getuid()}:{os.getgid()}",
-            "-v", f"{results}:/design:ro", "-v", f"{out_dir}:/out", IMAGE,
-            "bash", "-c", _OPENROAD + f"$B -no_init -exit /out/{net}_grid.tcl",
-        ]
+        container_name = f"em_grid_check_{os.getpid()}_{net}"
+        mounts = [(results, "/design", False), (out_dir, "/out", True)]
         try:
-            run = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=GRID_TIMEOUT_S,
-                                 stdin=subprocess.DEVNULL)
+            run = container.run_named(mounts, _OPENROAD + f"$B -no_init -exit /out/{net}_grid.tcl", container_name, GRID_TIMEOUT_S,
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         except subprocess.TimeoutExpired:
-            subprocess.run(["docker", "kill", container], check=True, timeout=60)
-            raise SystemExit(f"check_power_grid on {net} did not finish in {GRID_TIMEOUT_S} s; {container} was stopped") from None
+            raise SystemExit(f"check_power_grid on {net} did not finish in {GRID_TIMEOUT_S} s; {container_name} was stopped") from None
         logs.append(f"===== {net}: exit {run.returncode} =====\n{run.stdout}")
         found[net] = parse_grid_log(run.stdout, run.returncode, _text(os.path.join(out_dir, f"{net}_grid.rpt")), net)
     with open(os.path.join(out_dir, "grid_check.log"), "w") as f:

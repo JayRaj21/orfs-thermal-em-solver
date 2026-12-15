@@ -40,6 +40,8 @@ import subprocess
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_HERE, ".."))
+import container  # noqa: E402
 IMAGE = os.environ.get("OR_IMAGE", "openroad/orfs-ml:latest")
 PLATFORMS = {
     "nangate45": {
@@ -316,7 +318,7 @@ def run_design(design: str, tag: str, net: str, out_dir: str, activity_scale: fl
     _refuse_bump_args(supply, bump_pitch, bump_size, bump_interval)
     _refuse_other_run(em_core, out_dir, design, tag, net, activity_scale, supply, bump_pitch, bump_size, bump_interval)
     os.makedirs(out_dir, exist_ok=True)
-    os.chmod(out_dir, 0o777)
+    os.chmod(out_dir, 0o755)
     _clear_outputs(out_dir)
     activity_command = None
     if activity_scale != 1:
@@ -358,12 +360,9 @@ def run_design(design: str, tag: str, net: str, out_dir: str, activity_scale: fl
            f"--liberty /plat/{spec['lib']} --out /out/stub.lib --summary /out/stub.json > /out/stub.log 2>&1 && " if stub else "")
         + f"$B -no_init -exit /out/run.tcl > /out/ir_report.txt 2>&1 && {solve}"
     )
-    cmd = [
-        "docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "-v", f"{results}:/design:ro", "-v", f"{os.path.join(flow, 'platforms', platform)}:/plat:ro",
-        "-v", f"{os.path.dirname(_HERE)}:/code:ro", "-v", f"{os.path.abspath(out_dir)}:/out", IMAGE, "bash", "-c", script,
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL)
+    mounts = [(results, "/design", False), (os.path.join(flow, "platforms", platform), "/plat", False),
+              (os.path.dirname(_HERE), "/code", False), (out_dir, "/out", True)]
+    result = container.run_named(mounts, script, f"em_extract_{os.getpid()}", 3600, capture_output=True, text=True)
     wanted = ("em.rpt", "ir_report.txt", "geometry.json") + (() if may_fail else SOLVE_FILES) + (("stub.json",) if stub else ())
     needed = [os.path.join(out_dir, n) for n in wanted]
     if result.returncode != 0 or not all(os.path.exists(p) for p in needed):

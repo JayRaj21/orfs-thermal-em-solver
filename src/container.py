@@ -9,6 +9,7 @@ openroad_script(script, args) shell text that runs a Python script under `openro
 input_mounts(files)           read-only mounts for the folders that hold the given host files
 host_path(path)               a path given as /work/<x> (the old in-container name) becomes <flow folder>/<x>
 run_extractor(...)            run one script in the image over some host input files, into a new scratch folder
+run_named(...)                run a command with a container name; on timeout the container is killed, then the timeout is raised
 """
 import os
 import shlex
@@ -32,13 +33,29 @@ def image():
     return os.environ.get(IMAGE_ENV, DEFAULT_IMAGE)
 
 
-def run_command(mounts, script):
-    """mounts: (host folder, container folder, writable) triples."""
+def run_command(mounts, script, name=None):
+    """mounts: (host folder, container folder, writable) triples. A ':' in either folder would change what -v means."""
     cmd = ["docker", "run", "--rm", "--init", "--pull", "never", "--network", "none",
            "--user", f"{os.getuid()}:{os.getgid()}", "-e", "PYTHONDONTWRITEBYTECODE=1"]
+    if name:
+        cmd += ["--name", name]
     for host, inside, writable in mounts:
-        cmd += ["-v", f"{os.path.abspath(host)}:{inside}" + ("" if writable else ":ro")]
+        host = os.path.abspath(host)
+        for folder in (host, inside):
+            if ":" in folder:
+                raise ValueError(f"cannot mount {folder!r}: a folder name with ':' is not supported by docker -v")
+        cmd += ["-v", f"{host}:{inside}" + ("" if writable else ":ro")]
     return cmd + [image(), "bash", "-c", script]
+
+
+def run_named(mounts, script, name, timeout, **kwargs):
+    """subprocess.run of the container `name`. After a timeout the container is killed too, because killing the
+    docker client leaves it running; the timeout is then raised."""
+    try:
+        return subprocess.run(run_command(mounts, script, name), timeout=timeout, stdin=subprocess.DEVNULL, **kwargs)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["docker", "kill", name], check=True, timeout=60)
+        raise
 
 
 def openroad_script(script, args):

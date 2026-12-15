@@ -10,10 +10,15 @@ from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.realpath(os.path.join(_HERE, "..", "src"))
-for sub in ("", "inference", "models", "training"):
+for sub in ("", "inference", "models", "training", "reliability", "data_collection"):
     sys.path.insert(0, os.path.join(SRC, sub))
 
 import container  # noqa: E402
+import em_core  # noqa: E402
+import em_fix_judge  # noqa: E402
+import extract_em_segments  # noqa: E402
+import extract_power_estimate  # noqa: E402
+import power_input_eval  # noqa: E402
 import predict_irdrop  # noqa: E402
 import predict_thermal  # noqa: E402
 
@@ -53,6 +58,41 @@ class TestRunCommand(unittest.TestCase):
             self.assertEqual(container.host_path("/work/results/p/d/base/3_place.odb"),
                              os.path.join(os.path.realpath(flow), "results/p/d/base/3_place.odb"))
             self.assertEqual(container.host_path("/elsewhere/x.odb"), "/elsewhere/x.odb")
+
+    def test_name_is_added_only_when_given(self):
+        self.assertNotIn("--name", container.run_command([], "x"))
+        cmd = container.run_command([], "x", name="job1")
+        self.assertEqual(cmd[cmd.index("--name") + 1], "job1")
+
+    def test_a_colon_in_a_mount_is_refused(self):
+        with self.assertRaises(ValueError) as cm:
+            container.run_command([("/a:b", "/design", False)], "x")
+        self.assertIn("/a:b", str(cm.exception))
+        with self.assertRaises(ValueError):
+            container.run_command([("/a", "/de:sign", False)], "x")
+
+
+class TestRunNamed(unittest.TestCase):
+    def test_timeout_kills_the_named_container_and_raises(self):
+        calls = []
+
+        def run(cmd, **kwargs):
+            calls.append((cmd, kwargs))
+            if len(calls) == 1:
+                raise subprocess.TimeoutExpired(cmd, 5)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with mock.patch.object(container.subprocess, "run", side_effect=run):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                container.run_named([], "x", "job1", 5)
+        self.assertEqual(calls[0][0][calls[0][0].index("--name") + 1], "job1")
+        self.assertEqual(calls[0][1]["timeout"], 5)
+        self.assertEqual(calls[1][0], ["docker", "kill", "job1"])
+
+    def test_no_kill_when_the_run_finishes(self):
+        with mock.patch.object(container.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            container.run_named([], "x", "job1", 5)
+        self.assertEqual(run.call_count, 1)
 
 
 def fake_docker(written):
@@ -118,6 +158,83 @@ class TestPredictors(unittest.TestCase):
         self.assertIn("--odb /in0/3_place.odb --out /out/irdrop_labels.npz --grid 64 --net VDD --voltage 1.1 "
                       "--spef /in0/6_final.spef --liberty /in1/a.lib /in1/b.lib", script)
         self.assertIn(f"{os.path.realpath(lib_dir)}:/in1:ro", calls[1])
+
+
+class TestDockerCallers(unittest.TestCase):
+    """Every script that starts the image does it without network, without pulling, and with a name it can kill."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = os.path.realpath(self.tmp.name)
+        self.flow = os.path.join(root, "flow")
+        self.out = os.path.join(root, "out")
+        os.makedirs(os.path.join(self.flow, "platforms", "nangate45"))
+        results = os.path.join(self.flow, "results", "nangate45", "gcd", "base")
+        os.makedirs(results)
+        for name in ("6_final.odb", "6_final.sdc"):
+            open(os.path.join(results, name), "w").close()
+        patcher = mock.patch.dict(os.environ, {"ORFS_FLOW_DIR": self.flow})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        flow_dir = mock.patch.object(em_core, "FLOW_DIR", self.flow)
+        flow_dir.start()
+        self.addCleanup(flow_dir.stop)
+        self.calls = []
+        self.returncode = 1
+
+    def fake_run(self, cmd, **kwargs):
+        self.calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, self.returncode, "", "")
+
+    def assert_hardened(self, cmd):
+        self.assertEqual(cmd[:2], ["docker", "run"])
+        self.assertEqual(cmd[cmd.index("--pull") + 1], "never")
+        self.assertEqual(cmd[cmd.index("--network") + 1], "none")
+        self.assertIn("--name", cmd)
+
+    def test_extract_em_segments(self):
+        with mock.patch.object(container.subprocess, "run", side_effect=self.fake_run), self.assertRaises(SystemExit):
+            extract_em_segments.run_design("nangate45/gcd", "base", "VDD", self.out)
+        self.assert_hardened(self.calls[0])
+        self.assertEqual(oct(os.stat(self.out).st_mode & 0o777), "0o755")
+
+    def test_extract_em_segments_timeout_kills_the_container(self):
+        def run(cmd, **kwargs):
+            self.calls.append(cmd)
+            if len(self.calls) == 1:
+                raise subprocess.TimeoutExpired(cmd, 3600)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with mock.patch.object(container.subprocess, "run", side_effect=run), self.assertRaises(subprocess.TimeoutExpired):
+            extract_em_segments.run_design("nangate45/gcd", "base", "VDD", self.out)
+        name = self.calls[0][self.calls[0].index("--name") + 1]
+        self.assertEqual(self.calls[1], ["docker", "kill", name])
+
+    def test_em_fix_judge_grid_check(self):
+        with mock.patch.object(container.subprocess, "run", side_effect=self.fake_run):
+            em_fix_judge.check_grid("nangate45/gcd", "base", self.out)
+        self.assertEqual(len(self.calls), 2)
+        for cmd in self.calls:
+            self.assert_hardened(cmd)
+
+    def test_power_estimate_backfill(self):
+        data = os.path.join(self.tmp.name, "data")
+        os.makedirs(data)
+        self.returncode = 0
+        with mock.patch.object(container.subprocess, "run", side_effect=self.fake_run), \
+                mock.patch.object(extract_power_estimate.os, "getcwd", return_value=self.flow):
+            extract_power_estimate.backfill(data)
+        self.assert_hardened(self.calls[0])
+
+    def test_power_input_eval_repro(self):
+        data = os.path.join(self.tmp.name, "data")
+        os.makedirs(data)
+        args = type("Args", (), {"data_dir": data})()
+        with mock.patch.object(container.subprocess, "run", side_effect=self.fake_run), mock.patch.dict(os.environ, {"OR_IMAGE": "other/image:1"}):
+            power_input_eval.stage_repro(args, {"gates": {}})
+        self.assert_hardened(self.calls[0])
+        self.assertIn("other/image:1", self.calls[0])
 
 
 class TestShellScripts(unittest.TestCase):

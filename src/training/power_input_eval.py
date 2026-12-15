@@ -20,7 +20,6 @@ import argparse
 import html
 import json
 import os
-import subprocess
 import sys
 import tempfile
 
@@ -30,6 +29,7 @@ from scipy.ndimage import gaussian_filter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import container  # noqa: E402
 import paths  # noqa: E402
 sys.path.insert(0, _HERE)
 
@@ -48,7 +48,6 @@ TRACK = "thermal"
 BASE_OF = {"V1P": "V1", "V2P": "V2"}
 POWER_BLURS = (1.0, 2.0, 4.0, 8.0)
 SWEEP_SIGMAS = (1.0, 2.0, 4.0, 8.0, 12.0, 16.0)
-IMAGE = "openroad/orfs-ml:latest"
 
 
 def load_power(key: str, data_dir: str = DATA_DIR) -> np.ndarray:
@@ -139,20 +138,16 @@ def odb_for(key: str) -> str:
 def stage_repro(args, payload):
     keys = sorted(f[: -len("_thermal_labels.npz")] for f in os.listdir(args.data_dir) if f.endswith("_thermal_labels.npz"))
     with tempfile.TemporaryDirectory() as work:
-        os.chmod(work, 0o777)
+        os.chmod(work, 0o755)
         with open(os.path.join(work, "designs.txt"), "w") as f:
             f.writelines(f"{k} {odb_for(k)}\n" for k in keys)
         with open(os.path.join(work, "driver.py"), "w") as f:
             f.write(_REPRO_DRIVER)
-        cmd = [
-            "docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
-            "-v", f"{os.path.join(paths.flow_dir(), 'results')}:/results:ro",
-            "-v", f"{os.path.join(paths.REPO_DIR, 'src', 'data_collection')}:/code:ro",
-            "-v", f"{work}:/work", "-e", "PYTHONDONTWRITEBYTECODE=1", IMAGE, "bash", "-c",
-            "B=$(command -v openroad || echo /OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad); "
-            "$B -no_init -python -exit /work/driver.py",
-        ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+        mounts = [(os.path.join(paths.flow_dir(), "results"), "/results", False),
+                  (os.path.join(paths.REPO_DIR, "src", "data_collection"), "/code", False), (work, "/work", True)]
+        script = ("B=$(command -v openroad || echo /OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad); "
+                  "$B -no_init -python -exit /work/driver.py")
+        res = container.run_named(mounts, script, f"power_repro_{os.getpid()}", 900, capture_output=True, text=True)
         errors = {}
         for k in keys:
             path = os.path.join(work, f"{k}.npy")

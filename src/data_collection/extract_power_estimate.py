@@ -15,15 +15,15 @@ Every design that already has features (run on the host, from the repository roo
 
 import argparse
 import os
-import subprocess
 import sys
 
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
+sys.path.insert(0, os.path.join(_HERE, ".."))
+import container  # noqa: E402
 
-IMAGE = os.environ.get("OR_IMAGE", "openroad/orfs-ml:latest")
 GRID = 64
 
 
@@ -76,15 +76,8 @@ def backfill(data_dir: str) -> None:
         "B=$(command -v openroad || echo /OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad); "
         "$B -no_init -python -exit /code/extract_power_estimate.py --batch " + " ".join(todo)
     )
-    cmd = [
-        "docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
-        "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "-v", f"{os.path.join(flow, 'results')}:/results:ro",
-        "-v", f"{_HERE}:/code:ro",
-        "-v", f"{os.path.abspath(data_dir)}:/data",
-        IMAGE, "bash", "-c", script,
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL)
+    mounts = [(os.path.join(flow, "results"), "/results", False), (_HERE, "/code", False), (data_dir, "/data", True)]
+    result = container.run_named(mounts, script, f"power_backfill_{os.getpid()}", 1800, capture_output=True, text=True)
     missing = [n for n in todo if not os.path.exists(os.path.join(data_dir, f"{n}_power_estimate.npz"))]
     if result.returncode != 0 or missing:
         raise SystemExit(f"Backfill failed (missing {missing}):\n{result.stdout[-1500:]}\n{result.stderr[-1500:]}")
