@@ -42,6 +42,7 @@
 
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/docker_lib.sh"
+or_help "$@"
 or_locate
 
 TIMEOUT_S=3600
@@ -66,6 +67,11 @@ while IFS= read -r HOST_ODB; do
     rel="${HOST_ODB#results/}"                 # platform/design/tag/6_final.odb
     rel="${rel%/6_final.odb}"                  # platform/design/tag
     label="$(echo "$rel" | tr '/' '_')"        # platform_design_tag
+    if ! or_safe_name "$rel"; then
+        echo "Design: ${rel}  [SKIP] the name has a ':', ';', a space or '..'"
+        ((skip++)) || true
+        continue
+    fi
     platform="$(echo "$rel" | cut -d/ -f1)"
     design="$(echo "$rel" | cut -d/ -f2)"
 
@@ -127,7 +133,7 @@ while IFS= read -r HOST_ODB; do
         # `while read` loop's process substitution after the first iteration, silently
         # ending the batch after one design. WORK_HOME is a scratch folder because the
         # image's own flow folder is not writable by the current user.
-        print_script="cd /OpenROAD-flow-scripts/flow && make DESIGN_CONFIG=/designs/${platform}/${design}/config.mk DESIGN_HOME=/designs PLATFORM_HOME=/platforms WORK_HOME=/tmp/work print-LIB_FILES print-PWR_NETS_VOLTAGES"
+        print_script="cd /OpenROAD-flow-scripts/flow && make DESIGN_CONFIG=$(printf '%q' "/designs/${platform}/${design}/config.mk") DESIGN_HOME=/designs PLATFORM_HOME=/platforms WORK_HOME=/tmp/work print-LIB_FILES print-PWR_NETS_VOLTAGES"
         if ! make_out="$(or_docker "$print_script" "${FLOW_DIR}/designs:/designs:ro" "${FLOW_DIR}/platforms:/platforms:ro" 2>/dev/null)"; then
             echo "  [SKIP] 'make print-LIB_FILES print-PWR_NETS_VOLTAGES' failed for ${design_cfg}"
             ((skip++)) || true

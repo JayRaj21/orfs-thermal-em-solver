@@ -72,5 +72,5 @@ Derived data
   docs/DESIGN_RUNS.md are results computed from that data, not the data.
 
 Python packages
-  numpy, scipy, matplotlib, pillow, torch and torch-geometric are installed by
+  numpy, scipy, matplotlib (which brings in pillow), torch and torch-geometric are installed by
   the user (requirements-host.txt) and are not redistributed here.

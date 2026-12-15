@@ -22,6 +22,7 @@
 
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/docker_lib.sh"
+or_help "$@"
 or_locate
 
 # Per-extractor timeout in seconds (override with --timeout N).
@@ -48,6 +49,11 @@ while IFS= read -r HOST_ODB; do
     rel="${HOST_ODB#results/}"                 # platform/design/tag/3_place.odb
     rel="${rel%/3_place.odb}"                  # platform/design/tag
     label="$(echo "$rel" | tr '/' '_')"        # platform_design_tag
+    if ! or_safe_name "$rel"; then
+        echo "Design: ${rel}  [SKIP] the name has a ':', ';', a space or '..'"
+        ((skip++)) || true
+        continue
+    fi
 
     # The design's results folder is /design (read-only); the data folder is /out
     mounts=("${FLOW_DIR}/results/${rel}:/design:ro" "${CODE_DIR}:/code:ro" "${DATA_DIR}:/out")

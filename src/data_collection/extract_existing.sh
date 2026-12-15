@@ -6,6 +6,7 @@
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/docker_lib.sh"
+or_help "$@"
 or_locate
 GRID=${1:-64}
 OUT_DIR="$DATA_DIR"

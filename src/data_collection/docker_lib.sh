@@ -5,6 +5,8 @@
 #   or_docker "<bash script>" host:container[:ro] ...     (inputs :ro, the one output folder writable;
 #       OR_TIMEOUT=<seconds> stops it after that long, exit status 124)
 #   or_openroad <script in /code> args...                 the script text for `openroad -python`
+#   or_help "$@"                                          on -h/--help print the calling script's header and exit
+#   or_safe_name <platform/design/tag>                    fails if the name has ':', ';', a space or '..'
 
 OR_IMAGE="${OR_IMAGE:-openroad/orfs-ml:latest}"
 # openroad goes on PATH too, because extract_irdrop_labels.py starts a second openroad itself
@@ -20,6 +22,20 @@ or_docker() {
 
 or_openroad() {
     printf '%s$B -no_init -python -exit %s' "$OPENROAD_LOOKUP" "$(printf '%q ' "$@")"
+}
+
+or_help() {
+    local arg
+    for arg in "$@"; do
+        if [[ "$arg" == -h || "$arg" == --help ]]; then
+            sed -n '2,/^[^#]/{/^#/s/^# \{0,1\}//p}' "${BASH_SOURCE[1]}"
+            exit 0
+        fi
+    done
+}
+
+or_safe_name() {
+    [[ "$1" != *[:\;\ ]* && "$1" != *..* ]]
 }
 
 # Sets FLOW_DIR (from ORFS_FLOW_DIR), WORKSPACE_DIR, DATA_DIR and CODE_DIR (this repository's src/).
