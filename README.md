@@ -109,10 +109,13 @@ and the congestion training and prediction scripts (`train_unet.py`,
 
 Every tool that needs OpenROAD or HotSpot runs `docker run` on the local image
 (`src/container.py` for Python, `src/data_collection/docker_lib.sh` for the shell
-scripts): as the calling user, without network, with `--pull never`, the inputs mounted
-read-only and one output folder writable. They no longer go through the ORFS
+scripts): as the calling user, without network (`--network none`), with `--pull never`
+and `--init`, the inputs mounted read-only and one output folder writable. The Python
+callers that can time out (`extract_em_segments.py`, `extract_power_estimate.py`,
+`power_input_eval.py`, `em_fix_judge.py`) also name the container and kill it when the
+timeout fires. None of these tools needs a network. They no longer go through the ORFS
 `util/docker_shell`, and nothing is written into the ORFS checkout. Converted:
-`extract_em_segments.py`, `extract_power_estimate.py`, `em_fix_judge.py` (already),
+`extract_em_segments.py`, `extract_power_estimate.py`, `power_input_eval.py`, `em_fix_judge.py`,
 `predict_thermal.py --odb`, `predict_irdrop.py --odb`, and `extract_thermal_batch.sh`,
 `extract_irdrop_batch.sh`, `extract_existing.sh` and the extraction steps of
 `batch_run.sh`. `--odb`, `--spef` and `--liberty` of the two predictors are now host
@@ -218,7 +221,7 @@ pages. They need the `data/`, `experiments/` and `checkpoints/` folders of the w
 
 ```bash
 C=src
-W=workspace
+W=${ORFS_ML_WORKSPACE:-workspace}
 ```
 
 **1. EM overview (nangate45: gcd, ibex, swerv).**
@@ -287,9 +290,10 @@ Do not run `run_thermal_demo.sh` during a demo. It trains a model and
 | help | Only `--help` (or `bash -n`) was run. |
 | not run | Not run for this README. |
 
-There are 17 test files. With `ORFS_FLOW_DIR` set and the workspace in place,
-`python3 -m unittest discover -s tests` runs 599 tests: 597 pass and 2 skip (they need
-`xgboost`). Without `ORFS_FLOW_DIR` and the workspace the tests that need them skip.
+There are 18 test files. With `ORFS_FLOW_DIR` set and the workspace in place,
+`python3 -m unittest discover -s tests` runs 629 tests: 627 pass and 2 skip (they need
+`xgboost`). Without `ORFS_FLOW_DIR` and the workspace it runs the same 629 and 48 skip,
+with no failures.
 GitHub Actions runs the second form (`.github/workflows/tests.yml`). The shell scripts (`src/*.sh`,
 `src/data_collection/`, `archive/loop/`) pass `bash -n`.
 
@@ -303,7 +307,7 @@ python3 archive/loop/test_gate.py                    # not run (written for the 
 - Routed designs under `$ORFS_FLOW_DIR/results/<platform>/<design>/base/`.
 - Docker image `openroad/orfs-ml:latest` (OpenROAD, HotSpot, ML packages), for
   extraction. HotSpot's version is not pinned in the Dockerfile. Build (not run), from the repository root:
-  `docker build -t openroad/orfs-ml:latest docker/`
+  `docker build -f docker/Dockerfile -t openroad/orfs-ml:latest .`
 - Host Python packages from `requirements-host.txt`.
 - Trained models under `checkpoints/`. They are not in git.
 
@@ -380,6 +384,7 @@ python3 $C/inference/visualize_thermal.py \
     --checkpoint $W/checkpoints/thermal_best.pt --out thermal_report.html   # ran
 python3 $C/inference/compare_thermal_report.py                              # ran
 bash $C/run_thermal_demo.sh --help                                          # help
+bash $C/run_visualize.sh                                                    # not run (visualize_thermal.py over workspace/data, log to workspace/experiments)
 ```
 
 - Training writes to `checkpoints/`, or `checkpoints/power/` with
@@ -387,7 +392,9 @@ bash $C/run_thermal_demo.sh --help                                          # he
 - Prediction writes a relative map in 0..1. It is not in degrees.
 - A power model needs `<name>_power_estimate.npz`. `run_thermal_demo.sh` and the
   batch extractor do not make it; use `extract_power_estimate.py`.
-- `predict_thermal.py --odb <3_place.odb>` takes a container path (not run).
+- `predict_thermal.py --odb <3_place.odb>` takes a host path (an old `/work/...` path is
+  translated to `$ORFS_FLOW_DIR/...`). Run against the real image for nangate45/gcd; see the
+  2026-12-14 log entry.
 - `visualize_thermal.py` labels gf180, ihp-sg13g2 and sky130hs designs as
   sky130hd in its filter. It shows relative maps only (each stretched to its own
   range); its scores include designs used for training. The temperatures printed
@@ -405,14 +412,14 @@ python3 $C/inference/visualize_irdrop.py --help                  # help
 ```
 
 Extraction uses PDNSim and needs `6_final.odb` and `6_final.spef`. No IR-drop
-checkpoint exists on this machine, so train before predicting.
+checkpoint is stored in this repository, so train before predicting.
 
 ### Placement loop and congestion
 
 `archive/loop/run_gate.sh` (`--dry-run` available; `bash -n` only) repeats the failed
 gate; it was written for the old layout and is not expected to run as is. It takes hours. The congestion scripts (`extract_existing.sh`,
 `batch_run.sh`) were not run. The congestion label files they need are not in
-the workspace `data/` on this machine.
+the workspace `data/` that was used for this README.
 
 ## Findings
 
@@ -580,4 +587,4 @@ Other ideas from the log, none started:
   area-based `current_density_proxy` that the models do not take as input.
 - Thermal: check that OpenROAD can give per-cell power for better labels, then
   retest whether a network is needed at all.
-- The family test has no independent review. The XGBoost comparison never ran.
+- The XGBoost comparison never ran.
