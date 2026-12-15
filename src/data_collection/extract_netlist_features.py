@@ -35,10 +35,10 @@ Output (*_graph.npz):
   node_names     (N,)     str      instance names (for debugging)
   num_macros     (1,)     int64
 
-Run inside Docker via util/docker_shell:
+Runs inside the image, under `openroad -python` (the batch scripts in this folder do that):
   openroad -python extract_netlist_features.py \\
       --odb  <results_dir>/1_synth.odb \\
-      --out  /work/workspace/data/<label>_graph.npz \\
+      --out  <workspace>/data/<label>_graph.npz \\
       [--fanout-cap 100]
 """
 

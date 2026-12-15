@@ -5,12 +5,11 @@
 #   1. extract_features.py      → workspace/data/<label>_features.npz
 #   2. extract_thermal_labels.py → workspace/data/<label>_thermal_labels.npz
 #
-# Both extractors run inside Docker. Thermal requires openroad/orfs-ml:latest
-# (has HotSpot). Features work with the base image but we use the same image
-# for consistency.
+# Both extractors run inside Docker (`docker run` on the local image; results/ is mounted
+# read-only, workspace/data is the only writable mount). Thermal requires
+# openroad/orfs-ml:latest (has HotSpot); set OR_IMAGE to use another tag.
 #
-# Usage (from the repository root):
-#   export OR_IMAGE=openroad/orfs-ml:latest
+# Usage (from the repository root, with ORFS_FLOW_DIR set):
 #   bash src/data_collection/extract_thermal_batch.sh [--timeout 600] [--force]
 #
 # --force  : re-extract thermal labels even if they already exist (use after
@@ -22,7 +21,8 @@
 # 10+ minutes for ODB loading alone; raise the timeout if needed.
 
 set -euo pipefail
-cd "${ORFS_FLOW_DIR:?set ORFS_FLOW_DIR to the ORFS flow/ folder}"   # -> flow/ (docker_shell mounts it at /work)
+source "$(dirname "${BASH_SOURCE[0]}")/docker_lib.sh"
+or_locate
 
 # Per-extractor timeout in seconds (override with --timeout N).
 # Large designs (ariane133/136, swerv, tinyRocket) can take 40+ min just
@@ -37,43 +37,40 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-DATA_DIR="/work/workspace/data"
-FEAT_SCRIPT="/work/src/data_collection/extract_features.py"
-THERM_SCRIPT="/work/src/data_collection/extract_thermal_labels.py"
+FEAT_SCRIPT="/code/data_collection/extract_features.py"
+THERM_SCRIPT="/code/data_collection/extract_thermal_labels.py"
 
 pass=0; fail=0; skip=0
 
 while IFS= read -r HOST_ODB; do
-    # HOST_ODB is a relative path from flow/: results/<platform>/<design>/<tag>/3_place.odb
+    # HOST_ODB is results/<platform>/<design>/<tag>/3_place.odb, relative to the flow folder.
     # Strip the leading "results/" and trailing "/3_place.odb" to get platform/design/tag
     rel="${HOST_ODB#results/}"                 # platform/design/tag/3_place.odb
     rel="${rel%/3_place.odb}"                  # platform/design/tag
     label="$(echo "$rel" | tr '/' '_')"        # platform_design_tag
 
-    # Container path for the ODB (/work mounts to flow/)
-    cont_odb="/work/results/${rel}/3_place.odb"
+    # The design's results folder is /design (read-only); the data folder is /out
+    mounts=("${FLOW_DIR}/results/${rel}:/design:ro" "${CODE_DIR}:/code:ro" "${DATA_DIR}:/out")
+    cont_odb="/design/3_place.odb"
 
-    feat_out="${DATA_DIR}/${label}_features.npz"
-    therm_out="${DATA_DIR}/${label}_thermal_labels.npz"
+    feat_out="/out/${label}_features.npz"
+    therm_out="/out/${label}_thermal_labels.npz"
 
-    # Host-side skip checks (relative to flow/ where the script runs)
-    feat_host="workspace/data/${label}_features.npz"
-    therm_host="workspace/data/${label}_thermal_labels.npz"
+    feat_host="${DATA_DIR}/${label}_features.npz"
+    therm_host="${DATA_DIR}/${label}_thermal_labels.npz"
 
     echo "========================================="
     echo "Design: ${label}"
 
     # ── Features ──────────────────────────────────────────────────────────
-    # Redirect stdin to /dev/null for every docker_shell call so that
-    # docker run -i does not consume the remaining lines from the find pipe.
-    # timeout kills the docker call if it runs longer than TIMEOUT_S seconds.
+    # or_docker reads stdin from /dev/null so that docker does not consume the remaining
+    # lines from the find pipe. timeout stops the docker call after TIMEOUT_S seconds.
     if [ -f "$feat_host" ]; then
         echo "  [SKIP] features already extracted"
         ((skip++)) || true
     else
         echo "  [RUN]  extract_features.py (timeout ${TIMEOUT_S}s)"
-        if timeout "$TIMEOUT_S" util/docker_shell openroad -python "$FEAT_SCRIPT" \
-               --odb "$cont_odb" --out "$feat_out" </dev/null; then
+        if OR_TIMEOUT="$TIMEOUT_S" or_docker "$(or_openroad "$FEAT_SCRIPT" --odb "$cont_odb" --out "$feat_out")" "${mounts[@]}"; then
             echo "  [OK]   ${label}_features.npz"
             ((pass++)) || true
         else
@@ -93,8 +90,7 @@ while IFS= read -r HOST_ODB; do
         ((skip++)) || true
     else
         echo "  [RUN]  extract_thermal_labels.py (timeout ${TIMEOUT_S}s)"
-        if timeout "$TIMEOUT_S" util/docker_shell openroad -python "$THERM_SCRIPT" \
-               --odb "$cont_odb" --out "$therm_out" </dev/null; then
+        if OR_TIMEOUT="$TIMEOUT_S" or_docker "$(or_openroad "$THERM_SCRIPT" --odb "$cont_odb" --out "$therm_out")" "${mounts[@]}"; then
             echo "  [OK]   ${label}_thermal_labels.npz"
             ((pass++)) || true
         else
@@ -111,7 +107,7 @@ while IFS= read -r HOST_ODB; do
 # Skip dn_* density variants (loop/knob_variants.sh): they are near-duplicates of
 # one design and would leak into ThermalDataset and break LODO. They are
 # extracted by loop/extract_variant_labels.sh into experiments/thermal_loop/data/.
-done < <(find results -name "3_place.odb" -not -path "results/*/*/dn_*/3_place.odb" | sort)
+done < <(cd "$FLOW_DIR" && find results -name "3_place.odb" -not -path "results/*/*/dn_*/3_place.odb" | sort)
 
 echo ""
 echo "========================================="

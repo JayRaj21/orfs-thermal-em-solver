@@ -6,7 +6,7 @@ Produces a .npz with three label arrays:
   hotspot  - uint8   (grid, grid)       binary: 1 where any layer overflows
   score    - float32 scalar             mean overflow across all layers and cells
 
-Run inside Docker via util/docker_shell:
+Runs inside the image, under `openroad -python` (the batch scripts in this folder do that):
   openroad -python extract_labels.py --odb <grt.odb> --out <path.npz> [--grid 64]
 """
 

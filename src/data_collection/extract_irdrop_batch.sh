@@ -10,8 +10,11 @@
 # PDNSim (analyze_power_grid), so the *stock* openroad/orfs:latest image is
 # enough — no HotSpot / -ml suffix image is needed.
 #
-# Usage (from the repository root):
-#   export OR_IMAGE=openroad/orfs:latest
+# Both steps run through `docker run` on the local image (results/ and platforms/ are
+# mounted read-only, workspace/data is the only writable mount). Set OR_IMAGE to use
+# another tag, for example openroad/orfs:latest.
+#
+# Usage (from the repository root, with ORFS_FLOW_DIR set):
 #   bash src/data_collection/extract_irdrop_batch.sh [--timeout 600] [--force] \
 #       [--net VDD]
 #
@@ -22,7 +25,7 @@
 # Each design is given TIMEOUT_S seconds per extractor (default 3600).
 #
 # Liberty and nominal voltage are resolved **per design**, not per platform,
-# via `make DESIGN_CONFIG=designs/<platform>/<design>/config.mk print-X`
+# via `make DESIGN_CONFIG=<design>/config.mk print-X` run in the image
 # (variables.mk's generic `print-%` target) rather than by grepping the
 # platform config.mk directly. This matters because:
 #   - asap7's LIB_FILES is built from corner/VT-placeholder-substituted make
@@ -38,7 +41,8 @@
 # than silently analyzed against the wrong supply voltage.
 
 set -euo pipefail
-cd "${ORFS_FLOW_DIR:?set ORFS_FLOW_DIR to the ORFS flow/ folder}"   # -> flow/ (docker_shell mounts it at /work)
+source "$(dirname "${BASH_SOURCE[0]}")/docker_lib.sh"
+or_locate
 
 TIMEOUT_S=3600
 FORCE=0
@@ -52,21 +56,20 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-DATA_DIR="/work/workspace/data"
-FEAT_SCRIPT="/work/src/data_collection/extract_features.py"
-IRDROP_SCRIPT="/work/src/data_collection/extract_irdrop_labels.py"
+FEAT_SCRIPT="/code/data_collection/extract_features.py"
+IRDROP_SCRIPT="/code/data_collection/extract_irdrop_labels.py"
 
 pass=0; fail=0; skip=0
 
 while IFS= read -r HOST_ODB; do
-    # HOST_ODB is a relative path from flow/: results/<platform>/<design>/<tag>/6_final.odb
+    # HOST_ODB is results/<platform>/<design>/<tag>/6_final.odb, relative to the flow folder.
     rel="${HOST_ODB#results/}"                 # platform/design/tag/6_final.odb
     rel="${rel%/6_final.odb}"                  # platform/design/tag
     label="$(echo "$rel" | tr '/' '_')"        # platform_design_tag
     platform="$(echo "$rel" | cut -d/ -f1)"
     design="$(echo "$rel" | cut -d/ -f2)"
 
-    host_spef="results/${rel}/6_final.spef"
+    host_spef="${FLOW_DIR}/results/${rel}/6_final.spef"
     if [ ! -f "$host_spef" ]; then
         echo "Design: ${label}  [SKIP] no 6_final.spef (RCX not enabled for this platform?)"
         ((skip++)) || true
@@ -74,20 +77,23 @@ while IFS= read -r HOST_ODB; do
     fi
 
     design_cfg="designs/${platform}/${design}/config.mk"
-    if [ ! -f "$design_cfg" ]; then
+    if [ ! -f "${FLOW_DIR}/${design_cfg}" ]; then
         echo "Design: ${label}  [SKIP] no design config at ${design_cfg}"
         ((skip++)) || true
         continue
     fi
 
-    cont_odb="/work/results/${rel}/6_final.odb"
-    cont_spef="/work/results/${rel}/6_final.spef"
+    # The design's results folder is /design and its platform folder is /plat (both
+    # read-only); the data folder is /out
+    mounts=("${FLOW_DIR}/results/${rel}:/design:ro" "${FLOW_DIR}/platforms/${platform}:/plat:ro" "${CODE_DIR}:/code:ro" "${DATA_DIR}:/out")
+    cont_odb="/design/6_final.odb"
+    cont_spef="/design/6_final.spef"
 
-    feat_out="${DATA_DIR}/${label}_features.npz"
-    irdrop_out="${DATA_DIR}/${label}_irdrop_labels.npz"
+    feat_out="/out/${label}_features.npz"
+    irdrop_out="/out/${label}_irdrop_labels.npz"
 
-    feat_host="workspace/data/${label}_features.npz"
-    irdrop_host="workspace/data/${label}_irdrop_labels.npz"
+    feat_host="${DATA_DIR}/${label}_features.npz"
+    irdrop_host="${DATA_DIR}/${label}_irdrop_labels.npz"
 
     echo "========================================="
     echo "Design: ${label}"
@@ -98,8 +104,7 @@ while IFS= read -r HOST_ODB; do
         ((skip++)) || true
     else
         echo "  [RUN]  extract_features.py (timeout ${TIMEOUT_S}s)"
-        if timeout "$TIMEOUT_S" util/docker_shell openroad -python "$FEAT_SCRIPT" \
-               --odb "$cont_odb" --out "$feat_out" </dev/null; then
+        if OR_TIMEOUT="$TIMEOUT_S" or_docker "$(or_openroad "$FEAT_SCRIPT" --odb "$cont_odb" --out "$feat_out")" "${mounts[@]}"; then
             echo "  [OK]   ${label}_features.npz"
             ((pass++)) || true
         else
@@ -118,11 +123,12 @@ while IFS= read -r HOST_ODB; do
         echo "  [SKIP] IR-drop labels already extracted"
         ((skip++)) || true
     else
-        # docker_shell's `docker run -i` reads from stdin until EOF; without
-        # </dev/null here it drains the outer `while read` loop's process
-        # substitution after the first iteration, silently ending the batch
-        # after one design.
-        if ! make_out="$(util/docker_shell -- "make DESIGN_CONFIG=./${design_cfg} print-LIB_FILES print-PWR_NETS_VOLTAGES" 2>/dev/null </dev/null)"; then
+        # or_docker reads stdin from /dev/null; otherwise docker would drain the outer
+        # `while read` loop's process substitution after the first iteration, silently
+        # ending the batch after one design. WORK_HOME is a scratch folder because the
+        # image's own flow folder is not writable by the current user.
+        print_script="cd /OpenROAD-flow-scripts/flow && make DESIGN_CONFIG=/designs/${platform}/${design}/config.mk DESIGN_HOME=/designs PLATFORM_HOME=/platforms WORK_HOME=/tmp/work print-LIB_FILES print-PWR_NETS_VOLTAGES"
+        if ! make_out="$(or_docker "$print_script" "${FLOW_DIR}/designs:/designs:ro" "${FLOW_DIR}/platforms:/platforms:ro" 2>/dev/null)"; then
             echo "  [SKIP] 'make print-LIB_FILES print-PWR_NETS_VOLTAGES' failed for ${design_cfg}"
             ((skip++)) || true
             continue
@@ -135,12 +141,16 @@ while IFS= read -r HOST_ODB; do
             ((skip++)) || true
             continue
         fi
-        # LIB_FILES paths from `make print-` are absolute host paths already
-        # (make resolved $(PLATFORM_DIR) etc for real) — just remap the flow/
-        # prefix to the container's /work mount.
+        # LIB_FILES paths from `make print-` are already resolved, under /platforms/<platform>/;
+        # remap that prefix to this design's /plat mount.
         cont_libs=""
         for lib in $lib_files; do
-            cont_libs="${cont_libs} /work/${lib#*/flow/}"
+            if [[ "$lib" != "/platforms/${platform}/"* ]]; then
+                echo "  [SKIP] liberty file ${lib} is not under the platform folder"
+                ((skip++)) || true
+                continue 2
+            fi
+            cont_libs="${cont_libs} /plat/${lib#/platforms/${platform}/}"
         done
 
         # PWR_NETS_VOLTAGES is a "<net1> <voltage1> <net2> <voltage2> ..." dict
@@ -159,9 +169,9 @@ while IFS= read -r HOST_ODB; do
         fi
 
         echo "  [RUN]  extract_irdrop_labels.py (timeout ${TIMEOUT_S}s)"
-        if timeout "$TIMEOUT_S" util/docker_shell openroad -python "$IRDROP_SCRIPT" \
+        if OR_TIMEOUT="$TIMEOUT_S" or_docker "$(or_openroad "$IRDROP_SCRIPT" \
                --odb "$cont_odb" --spef "$cont_spef" --liberty $cont_libs \
-               --net "$NET" --voltage "$voltage" --out "$irdrop_out" </dev/null; then
+               --net "$NET" --voltage "$voltage" --out "$irdrop_out")" "${mounts[@]}"; then
             echo "  [OK]   ${label}_irdrop_labels.npz"
             ((pass++)) || true
         else
@@ -175,7 +185,7 @@ while IFS= read -r HOST_ODB; do
         fi
     fi
 
-done < <(find results -name "6_final.odb" | sort)
+done < <(cd "$FLOW_DIR" && find results -name "6_final.odb" | sort)
 
 echo ""
 echo "========================================="

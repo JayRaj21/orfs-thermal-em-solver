@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Extract features and labels from ODB files that already exist in flow/results/.
 # Skips designs where either ODB is missing.
-# Run from the flow/ directory.
+# Usage (from the repository root, with ORFS_FLOW_DIR set): bash extract_existing.sh [GRID]
+# Both extractions run through `docker run` (results/ read-only, workspace/data writable).
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/docker_lib.sh"
+or_locate
 GRID=${1:-64}
-OUT_DIR="workspace/data"
-mkdir -p "$OUT_DIR"
+OUT_DIR="$DATA_DIR"
 
 ok=0
 skip=0
@@ -34,37 +36,31 @@ for entry in "${DESIGNS[@]}"; do
     nickname=$(echo "$entry" | cut -d' ' -f2)
     tag="${platform}_${nickname}"
 
-    dp_odb="results/${platform}/${nickname}/base/3_5_place_dp.odb"
-    grt_odb="results/${platform}/${nickname}/base/5_1_grt.odb"
+    base_dir="${FLOW_DIR}/results/${platform}/${nickname}/base"
 
-    if [[ ! -f "$dp_odb" || ! -f "$grt_odb" ]]; then
+    if [[ ! -f "${base_dir}/3_5_place_dp.odb" || ! -f "${base_dir}/5_1_grt.odb" ]]; then
         echo "SKIP $tag — missing ODB files"
         (( skip++ )) || true
         continue
     fi
 
-    feat_out="${OUT_DIR}/${tag}_features.npz"
-    label_out="${OUT_DIR}/${tag}_labels.npz"
+    mounts=("${base_dir}:/design:ro" "${CODE_DIR}:/code:ro" "${OUT_DIR}:/out")
+    feat_out="/out/${tag}_features.npz"
+    label_out="/out/${tag}_labels.npz"
 
     echo "=== $tag ==="
 
     echo "  Extracting features..."
-    if ! util/docker_shell openroad -python \
-            /work/src/data_collection/extract_features.py \
-            --odb "/work/${dp_odb}" \
-            --out "/work/${feat_out}" \
-            --grid "$GRID" < /dev/null 2>&1 | sed 's/^/    /'; then
+    if ! or_docker "$(or_openroad /code/data_collection/extract_features.py \
+            --odb /design/3_5_place_dp.odb --out "$feat_out" --grid "$GRID")" "${mounts[@]}" 2>&1 | sed 's/^/    /'; then
         echo "  FAIL — feature extraction"
         (( fail++ )) || true
         continue
     fi
 
     echo "  Extracting labels..."
-    if ! util/docker_shell openroad -python \
-            /work/src/data_collection/extract_labels.py \
-            --odb "/work/${grt_odb}" \
-            --out "/work/${label_out}" \
-            --grid "$GRID" < /dev/null 2>&1 | sed 's/^/    /'; then
+    if ! or_docker "$(or_openroad /code/data_collection/extract_labels.py \
+            --odb /design/5_1_grt.odb --out "$label_out" --grid "$GRID")" "${mounts[@]}" 2>&1 | sed 's/^/    /'; then
         echo "  FAIL — label extraction"
         (( fail++ )) || true
         continue

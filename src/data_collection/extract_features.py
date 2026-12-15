@@ -7,7 +7,7 @@ Produces a .npz with four 64x64 arrays:
   pin_density    - number of instance pins per grid cell (normalized)
   fanout_density - mean fanout of cells in each grid cell (normalized)
 
-Run inside Docker via util/docker_shell:
+Runs inside the image, under `openroad -python` (the batch scripts in this folder do that):
   openroad -python extract_features.py --odb <path> --out <path.npz> [--grid 64]
 """
 

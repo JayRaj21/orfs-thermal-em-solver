@@ -5,16 +5,20 @@
 # Usage: bash batch_run.sh [--grid N] [--out-dir DIR]
 #
 # Run from the repository root, with ORFS_FLOW_DIR set to the ORFS flow/ folder.
+# The placement and routing step (`make grt`) still runs through the ORFS util/docker_shell,
+# because it writes into the checkout's results/. The two extractions run through
+# `docker run` (results/ read-only, the output folder the only writable mount).
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/docker_lib.sh"
+or_locate
 GRID=64
-OUT_DIR="workspace/data"
-FLOW_DIR="$(cd "${ORFS_FLOW_DIR:?set ORFS_FLOW_DIR to the ORFS flow/ folder}" && pwd)"
+OUT_DIR="$DATA_DIR"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --grid)    GRID="$2";    shift 2 ;;
-        --out-dir) OUT_DIR="$2"; shift 2 ;;
+        --out-dir) OUT_DIR="$(realpath -m "$2")"; shift 2 ;;
         *) echo "Unknown arg: $1" >&2; exit 1 ;;
     esac
 done
@@ -44,21 +48,21 @@ for entry in "${DESIGNS[@]}"; do
     platform="${entry%/*}"
     design="${entry#*/}"
     tag="${platform}_${design}"
-    features_out="/work/workspace/data/${tag}_features.npz"
-    labels_out="/work/workspace/data/${tag}_labels.npz"
+    features_out="/out/${tag}_features.npz"
+    labels_out="/out/${tag}_labels.npz"
     config="/work/designs/${platform}/${design}/config.mk"
 
     echo "=== $tag ==="
 
     # Check config exists
-    if [[ ! -f "designs/${platform}/${design}/config.mk" ]]; then
+    if [[ ! -f "${FLOW_DIR}/designs/${platform}/${design}/config.mk" ]]; then
         echo "  SKIP — no config.mk"
         continue
     fi
 
     # Run through GRT (make's dependency chain handles place+cts+grt)
     echo "  Running make grt..."
-    if ! util/docker_shell make \
+    if ! "$FLOW_DIR/util/docker_shell" make \
             DESIGN_CONFIG="$config" \
             DESIGN_HOME=/work/designs \
             grt 2>&1 | tee "/tmp/${tag}_make.log" | tail -5; then
@@ -69,24 +73,23 @@ for entry in "${DESIGNS[@]}"; do
 
     # Extract features from detailed placement ODB
     # Resolve nickname from config (DESIGN_NICKNAME may differ from folder name)
-    nickname=$(grep -m1 'DESIGN_NICKNAME' "designs/${platform}/${design}/config.mk" \
+    nickname=$(grep -m1 'DESIGN_NICKNAME' "${FLOW_DIR}/designs/${platform}/${design}/config.mk" \
                | sed 's/.*=\s*//' | tr -d '[:space:]') || nickname="$design"
-    dp_odb="/work/results/${platform}/${nickname}/base/3_5_place_dp.odb"
-    grt_odb="/work/results/${platform}/${nickname}/base/5_1_grt.odb"
+    mounts=("${FLOW_DIR}/results/${platform}/${nickname}/base:/design:ro" "${CODE_DIR}:/code:ro" "${OUT_DIR}:/out")
+    dp_odb="/design/3_5_place_dp.odb"
+    grt_odb="/design/5_1_grt.odb"
 
     echo "  Extracting features..."
-    if ! util/docker_shell openroad -python \
-            /work/src/data_collection/extract_features.py \
-            --odb "$dp_odb" --out "$features_out" --grid "$GRID"; then
+    if ! or_docker "$(or_openroad /code/data_collection/extract_features.py \
+            --odb "$dp_odb" --out "$features_out" --grid "$GRID")" "${mounts[@]}"; then
         echo "  FAIL — feature extraction"
         (( fail++ )) || true
         continue
     fi
 
     echo "  Extracting labels..."
-    if ! util/docker_shell openroad -python \
-            /work/src/data_collection/extract_labels.py \
-            --odb "$grt_odb" --out "$labels_out" --grid "$GRID"; then
+    if ! or_docker "$(or_openroad /code/data_collection/extract_labels.py \
+            --odb "$grt_odb" --out "$labels_out" --grid "$GRID")" "${mounts[@]}"; then
         echo "  FAIL — label extraction"
         (( fail++ )) || true
         continue
