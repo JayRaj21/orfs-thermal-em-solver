@@ -27,10 +27,12 @@ You need:
 2. A workspace folder that holds `data/`, `checkpoints/` and `experiments/`. Set
    `ORFS_ML_WORKSPACE` to it, or leave it unset to use `workspace/` in this repository
    (ignored by git). It starts empty; see "Reproducibility" for what fills it.
-3. The Docker image `openroad/orfs-ml:latest` (OpenROAD, HotSpot, ML packages) for the
-   extraction steps: `docker build -t openroad/orfs-ml:latest docker/`.
+3. The local Docker image `openroad/orfs-ml:latest` (OpenROAD, HotSpot, ML packages) for
+   the extraction steps (see "Docker image" below). Set `OR_IMAGE` to use another tag.
+   The tools never pull or build an image.
 4. Host Python packages: `pip install -r requirements-host.txt` (versions as installed
-   where the results were made; `requirements-image.txt` is a placeholder for the image).
+   where the results were made). `requirements-image.txt` lists the versions found in
+   the image.
 
 ```bash
 export ORFS_FLOW_DIR=/path/to/OpenROAD-flow-scripts/flow
@@ -101,12 +103,44 @@ Left behind when this repository was made, because they were broken or untested:
 the congestion pipeline (`run_pipeline.sh`, `pipeline/`, which called scripts that
 no longer exist), `inference/evaluate.py` (imports modules that do not exist),
 and the congestion training and prediction scripts (`train_unet.py`,
-`train_gnn.py`, `graph_dataset.py`, `predict.py`). The scripts under
-`src/data_collection/*.sh`, `src/inference/predict_thermal.py` and
-`src/inference/predict_irdrop.py` still run OpenROAD through the ORFS
-`util/docker_shell` (flow folder mounted at `/work`). They find it through
-`ORFS_FLOW_DIR`, but the container cannot see this repository, so their
-in-container script paths are not converted yet.
+`train_gnn.py`, `graph_dataset.py`, `predict.py`).
+
+## Docker image
+
+Every tool that needs OpenROAD or HotSpot runs `docker run` on the local image
+(`src/container.py` for Python, `src/data_collection/docker_lib.sh` for the shell
+scripts): as the calling user, without network, with `--pull never`, the inputs mounted
+read-only and one output folder writable. They no longer go through the ORFS
+`util/docker_shell`, and nothing is written into the ORFS checkout. Converted:
+`extract_em_segments.py`, `extract_power_estimate.py`, `em_fix_judge.py` (already),
+`predict_thermal.py --odb`, `predict_irdrop.py --odb`, and `extract_thermal_batch.sh`,
+`extract_irdrop_batch.sh`, `extract_existing.sh` and the extraction steps of
+`batch_run.sh`. `--odb`, `--spef` and `--liberty` of the two predictors are now host
+paths (an old `/work/...` path is read as `$ORFS_FLOW_DIR/...`); the batch scripts
+write to the workspace `data/` folder (`ORFS_ML_WORKSPACE`).
+
+Still on the ORFS `util/docker_shell`, because they run the ORFS flow and so must write
+into the checkout's `results/`: the `make` step of `batch_run.sh`,
+`generate_variants.sh`, and the scripts in `archive/loop/` (not converted, not run).
+
+The image used for the stored results (read from the local image, not rebuilt):
+id `sha256:00d230bf...3c321c9f` (created 2026-08-10), on `openroad/orfs:latest`
+(`sha256:6431578e...e12e85b`, created 2026-05-29); Python 3.10; numpy 2.2.6, scipy 1.15.3,
+scikit-learn 1.7.2, xgboost 3.2.0, torch 2.13.0, torch-geometric 2.8.0.post1 (no
+matplotlib). HotSpot is `/usr/local/bin/hotspot` (sha256 `5ed0bb52...b4375`); its source
+tree was deleted in the build, so its git commit is unknown and the Dockerfile cannot
+pin it. `requirements-image.txt` holds these versions.
+
+`docker/Dockerfile` now pins the base image by digest and installs
+`requirements-image.txt`. **That change is untested: the image was never rebuilt here.**
+To build it (do not expect the same HotSpot), from the repository root:
+
+```bash
+docker build -f docker/Dockerfile -t openroad/orfs-ml:latest .
+```
+
+Checked with the real image (scratch output only): see the 2026-12-14 entry
+"Docker calls converted, image facts recorded" in `docs/DESIGN_RUNS.md`.
 
 ## One-command demo
 
