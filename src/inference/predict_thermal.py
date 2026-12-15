@@ -13,10 +13,11 @@ Two usage modes:
            --checkpoint workspace/checkpoints/thermal_best.pt \\
            --out        predicted_thermal.npz
 
-  2. From a placed ODB (requires openroad/orfs-ml:latest and extracts features
-     automatically via docker_shell):
+  2. From a placed ODB (requires Docker and the local image openroad/orfs-ml:latest, or
+     $OR_IMAGE; features are extracted automatically with `docker run`, the ODB's folder
+     mounted read-only, and nothing is written next to the ODB):
        python3 src/inference/predict_thermal.py \\
-           --odb        /work/results/<platform>/<design>/<tag>/3_place.odb \\
+           --odb        $ORFS_FLOW_DIR/results/<platform>/<design>/<tag>/3_place.odb \\
            --checkpoint workspace/checkpoints/thermal_best.pt \\
            --out        predicted_thermal.npz
 
@@ -28,16 +29,15 @@ Run from the repository root.
 
 import argparse
 import os
-import subprocess
+import shutil
 import sys
-import tempfile
 
 import numpy as np
 import torch
 from scipy.ndimage import gaussian_filter
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import paths  # noqa: E402
+import container  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "training"))
 
@@ -92,55 +92,24 @@ def _parse_args():
 
 
 def _extract_features_from_odb(odb_path: str, grid: int) -> str:
-    """Run extract_features.py inside docker_shell and return path to temp npz."""
-    tmp = tempfile.mktemp(suffix="_features.npz")
-    cont_out = f"/work/{os.path.basename(tmp)}"
-    feat_script = "/work/src/data_collection/extract_features.py"
-
-    cmd = [
-        os.path.join(paths.flow_dir(), "util", "docker_shell"),
-        "openroad",
-        "-python",
-        feat_script,
-        "--odb",
-        odb_path,
-        "--out",
-        cont_out,
-        "--grid",
-        str(grid),
-    ]
+    """Run extract_features.py in the image and return the path of its temporary npz."""
     print(f"[predict] Extracting features from {odb_path} ...")
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
-    if result.returncode != 0:
-        raise RuntimeError(
-            "Feature extraction failed. Make sure you have OR_IMAGE set or "
-            "that the ODB path is accessible inside the container."
-        )
-    # docker_shell mounts flow/ as /work, so the file is at flow/<basename>
-    host_out = os.path.join(paths.flow_dir(), os.path.basename(tmp))
-    if not os.path.exists(host_out):
-        raise RuntimeError(f"Feature file not found at {host_out} after extraction.")
-    return host_out
+    return container.run_extractor(
+        "data_collection/extract_features.py",
+        [container.host_path(odb_path)],
+        lambda inside, out: ["--odb", inside[0], "--out", out, "--grid", str(grid)],
+        "features.npz",
+    )
 
 
 def _extract_power_from_odb(odb_path: str) -> str:
-    """Run extract_power_estimate.py inside docker_shell and return path to temp npz."""
-    name = os.path.basename(tempfile.mktemp(suffix="_power_estimate.npz"))
-    cmd = [
-        os.path.join(paths.flow_dir(), "util", "docker_shell"),
-        "openroad",
-        "-python",
-        "/work/src/data_collection/extract_power_estimate.py",
-        "--odb",
-        odb_path,
-        "--out",
-        f"/work/{name}",
-    ]
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
-    host = os.path.join(paths.flow_dir(), name)
-    if result.returncode != 0 or not os.path.exists(host):
-        raise RuntimeError(f"Power estimate extraction from {odb_path} failed.")
-    return host
+    """Run extract_power_estimate.py in the image and return the path of its temporary npz."""
+    return container.run_extractor(
+        "data_collection/extract_power_estimate.py",
+        [container.host_path(odb_path)],
+        lambda inside, out: ["--odb", inside[0], "--out", out],
+        "power_estimate.npz",
+    )
 
 
 def load_features(features_path: str) -> torch.Tensor:
@@ -200,7 +169,7 @@ def predict(args):
             feat_path = args.features
         else:
             feat_path = _extract_features_from_odb(args.odb, args.grid)
-            temporary.append(feat_path)
+            temporary.append(os.path.dirname(feat_path))
 
         x = load_features(feat_path)
         if resolved["inputs"] == "power":
@@ -208,15 +177,14 @@ def predict(args):
                 estimate_path = args.power
             elif args.odb:
                 estimate_path = _extract_power_from_odb(args.odb)
-                temporary.append(estimate_path)
+                temporary.append(os.path.dirname(estimate_path))
             else:
                 estimate_path = power_path(feat_path)
             print(f"[predict] Power estimate: {estimate_path}")
             x = torch.from_numpy(power_input(x[0].numpy(), load_power_estimate(estimate_path))).unsqueeze(0)
     finally:
-        for path in temporary:
-            if os.path.exists(path):
-                os.remove(path)
+        for folder in temporary:
+            shutil.rmtree(folder)
     x = x.to(device)
 
     with torch.no_grad():

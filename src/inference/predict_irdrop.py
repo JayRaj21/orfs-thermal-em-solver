@@ -14,12 +14,13 @@ Two usage modes:
            --checkpoint workspace/checkpoints/irdrop_best.pt \\
            --out        predicted_irdrop.npz
 
-  2. From a routed ODB (requires openroad/orfs:latest and extracts features
-     + PDN geometry automatically via docker_shell):
+  2. From a routed ODB (requires Docker and a local image with OpenROAD; set $OR_IMAGE
+     to use another tag than openroad/orfs-ml:latest; features + PDN geometry are
+     extracted automatically with `docker run`, the input folders mounted read-only):
        python3 src/inference/predict_irdrop.py \\
-           --odb        /work/results/<platform>/<design>/<tag>/6_final.odb \\
-           --spef       /work/results/<platform>/<design>/<tag>/6_final.spef \\
-           --liberty    /work/platforms/<platform>/lib/<lib>.lib \\
+           --odb        $ORFS_FLOW_DIR/results/<platform>/<design>/<tag>/6_final.odb \\
+           --spef       $ORFS_FLOW_DIR/results/<platform>/<design>/<tag>/6_final.spef \\
+           --liberty    $ORFS_FLOW_DIR/platforms/<platform>/lib/<lib>.lib \\
            --checkpoint workspace/checkpoints/irdrop_best.pt \\
            --out        predicted_irdrop.npz
 
@@ -31,15 +32,14 @@ Run from the repository root.
 
 import argparse
 import os
-import subprocess
+import shutil
 import sys
-import tempfile
 
 import numpy as np
 import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import paths  # noqa: E402
+import container  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "models"))
 
 from unet import CongestionUNet
@@ -96,61 +96,30 @@ def _parse_args():
 
 
 def _extract_from_odb(args) -> tuple:
-    """Run extract_features.py and extract_irdrop_labels.py inside docker_shell,
-    return (features_npz_path, irdrop_labels_npz_path) on the host."""
-    tmp_feat = tempfile.mktemp(suffix="_features.npz")
-    tmp_irdrop = tempfile.mktemp(suffix="_irdrop_labels.npz")
-    cont_feat_out = f"/work/{os.path.basename(tmp_feat)}"
-    cont_irdrop_out = f"/work/{os.path.basename(tmp_irdrop)}"
-    feat_script = "/work/src/data_collection/extract_features.py"
-    irdrop_script = "/work/src/data_collection/extract_irdrop_labels.py"
-
+    """Run extract_features.py and extract_irdrop_labels.py in the image; return
+    (features_npz_path, irdrop_labels_npz_path), each in its own temporary folder."""
     print(f"[predict] Extracting features from {args.odb} ...")
-    cmd = [
-        os.path.join(paths.flow_dir(), "util", "docker_shell"),
-        "openroad",
-        "-python",
-        feat_script,
-        "--odb",
-        args.odb,
-        "--out",
-        cont_feat_out,
-        "--grid",
-        str(args.grid),
-    ]
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
-    if result.returncode != 0:
-        raise RuntimeError("Feature extraction failed.")
+    host_feat = container.run_extractor(
+        "data_collection/extract_features.py",
+        [container.host_path(args.odb)],
+        lambda inside, out: ["--odb", inside[0], "--out", out, "--grid", str(args.grid)],
+        "features.npz",
+    )
 
-    print(f"[predict] Running analyze_power_grid + PDN rasterization ...")
-    cmd = [
-        os.path.join(paths.flow_dir(), "util", "docker_shell"),
-        "openroad",
-        "-python",
-        irdrop_script,
-        "--odb",
-        args.odb,
-        "--out",
-        cont_irdrop_out,
-        "--grid",
-        str(args.grid),
-        "--net",
-        args.net,
-        "--voltage",
-        str(args.voltage),
-    ]
-    if args.spef:
-        cmd += ["--spef", args.spef]
-    if args.liberty:
-        cmd += ["--liberty", *args.liberty]
-    result = subprocess.run(cmd, capture_output=False, stdin=subprocess.DEVNULL, cwd=paths.flow_dir())
-    if result.returncode != 0:
-        raise RuntimeError("IR-drop label extraction failed.")
+    print("[predict] Running analyze_power_grid + PDN rasterization ...")
+    inputs = [container.host_path(p) for p in [args.odb, *([args.spef] if args.spef else []), *(args.liberty or [])]]
 
-    host_feat = os.path.join(paths.flow_dir(), os.path.basename(tmp_feat))
-    host_irdrop = os.path.join(paths.flow_dir(), os.path.basename(tmp_irdrop))
-    if not os.path.exists(host_feat) or not os.path.exists(host_irdrop):
-        raise RuntimeError("Expected output files not found after extraction.")
+    def irdrop_args(inside, out):
+        found = ["--odb", inside[0], "--out", out, "--grid", str(args.grid), "--net", args.net,
+                 "--voltage", str(args.voltage)]
+        rest = inside[1:]
+        if args.spef:
+            found += ["--spef", rest.pop(0)]
+        if args.liberty:
+            found += ["--liberty", *rest]
+        return found
+
+    host_irdrop = container.run_extractor("data_collection/extract_irdrop_labels.py", inputs, irdrop_args, "irdrop_labels.npz")
     return host_feat, host_irdrop
 
 
@@ -211,8 +180,8 @@ def predict(args):
     print(f"[predict] Saved → {args.out}")
 
     for tmp in (tmp_feat, tmp_irdrop):
-        if tmp and os.path.exists(tmp):
-            os.remove(tmp)
+        if tmp:
+            shutil.rmtree(os.path.dirname(tmp))
 
 
 if __name__ == "__main__":
